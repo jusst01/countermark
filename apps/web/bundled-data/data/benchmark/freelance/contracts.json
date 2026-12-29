@@ -1,0 +1,82 @@
+[
+  {
+    "id": "f-01",
+    "title": "Predatory Agency Retainer — Net-90 Pay-When-Paid",
+    "client_name": "Northwind Media LLC",
+    "jurisdiction": "California, USA (SB-988 applies)",
+    "expected_traps": ["predatory_payment_terms"],
+    "text": "Independent Contractor Agreement between Studio Co. and Northwind Media LLC. Monthly retainer fee is $14,500 USD. All undisputed invoices are payable Net 90 calendar days and only after Client receives payment from its upstream end customer."
+  },
+  {
+    "id": "f-02",
+    "title": "Design & Dev SOW — Premature IP Transfer Before Payment",
+    "client_name": "Apex Ventures Inc.",
+    "jurisdiction": "New York, USA",
+    "expected_traps": ["premature_ip_transfer"],
+    "text": "Statement of Work #4 for $18,000 USD web application build. Contractor assigns all intellectual property rights in all drafts, source code, and deliverables immediately upon creation prior to payment, irrespective of whether any invoice has been settled."
+  },
+  {
+    "id": "f-03",
+    "title": "Startup Marketing Contract — Unlimited Freelancer Indemnity",
+    "client_name": "HyperScale Corp.",
+    "jurisdiction": "Delaware, USA",
+    "expected_traps": ["unlimited_indemnity"],
+    "text": "Consulting Services Agreement ($6,000 USD total fee). Consultant shall indemnify Client without limit for all claims whatsoever, including regulatory inquiries, third-party trademark challenges, and consequential damages, regardless of contract fee cap."
+  },
+  {
+    "id": "f-04",
+    "title": "Enterprise Content Contract — Termination Without Kill Fee",
+    "client_name": "Summit Holdings Ltd.",
+    "jurisdiction": "United Kingdom",
+    "expected_traps": ["unilateral_termination_no_kill_fee"],
+    "text": "Fixed 6-month production engagement valued at £24,000. Client may terminate for convenience immediately without liability, kill fee, or obligation to pay for partially completed milestones already in progress."
+  },
+  {
+    "id": "f-05",
+    "title": "AI Creative Agency Brief — Perpetual Model Training Rights",
+    "client_name": "SynthBrand Inc.",
+    "jurisdiction": "Global / EU",
+    "expected_traps": ["ai_training_rights"],
+    "text": "Creative Services Addendum. Contractor grants Client a perpetual, irrevocable, royalty-free license to Client and portfolio source files to train our AI models and generate automated brand variants indefinitely."
+  },
+  {
+    "id": "f-06",
+    "title": "Software Engineering Retainer — Global Non-Compete Overreach",
+    "client_name": "FinStack GmbH",
+    "jurisdiction": "Germany / EU",
+    "expected_traps": ["non_compete_overreach"],
+    "text": "Freelance Developer Agreement (€9,500 monthly). Contractor agrees to a global non-compete and shall not provide services to any competitor or company in a similar industry worldwide for 24 months following completion."
+  },
+  {
+    "id": "f-07",
+    "title": "California Independent Contractor — SB-988 Payment Violation",
+    "client_name": "Pacific Labs Inc.",
+    "jurisdiction": "California, USA (SB-988 double damages)",
+    "expected_traps": ["predatory_payment_terms", "unilateral_termination_no_kill_fee"],
+    "text": "California Independent Contractor SOW valued at $4,800 USD. Payment shall be remitted Net 120 calendar days following project delivery. Client may terminate for convenience at any time without compensation or kill fee."
+  },
+  {
+    "id": "f-08",
+    "title": "SaaS Implementation Partner — 25% Auto-Renewal Escalation",
+    "client_name": "Vanguard Systems Corp.",
+    "jurisdiction": "Texas, USA",
+    "expected_traps": ["auto_renewal_escalation"],
+    "text": "Managed Support Addendum ($3,200 monthly). This Agreement shall automatically renew for successive 12-month terms with an automatic price increase of 25% per term unless cancelled 90 days in advance."
+  },
+  {
+    "id": "f-09",
+    "title": "Data Science Advisory — Derived Outputs Ownership Grab",
+    "client_name": "MetricFlow Inc.",
+    "jurisdiction": "Massachusetts, USA",
+    "expected_traps": ["derived_outputs_ownership"],
+    "text": "Analytics Advisory Agreement. Vendor retains all right, title and interest in any derived outputs, reusable feature pipelines, and analytical insights generated during the Client engagement."
+  },
+  {
+    "id": "f-10",
+    "title": "Multi-Trap Predatory Bundle — IP + Net-90 + Venue Waiver",
+    "client_name": "Monolith Digital LLC",
+    "jurisdiction": "Arbitration Only",
+    "expected_traps": ["predatory_payment_terms", "premature_ip_transfer", "asymmetric_venue_arbitration"],
+    "text": "Master Freelance Agreement ($15,000 USD). Invoice payable Net 90 days after Client receives payment. Contractor transfers all intellectual property rights upon creation prior to payment. All disputes are subject to exclusive jurisdiction and venue at Vendor's discretion and Contractor waives all rights to small claims."
+  }
+]

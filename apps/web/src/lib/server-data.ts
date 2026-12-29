@@ -3,6 +3,8 @@ import { resolve } from 'node:path';
 
 export function resolveRepoRoot(): string {
   const candidates = [
+    resolve(process.cwd(), 'bundled-data'),
+    resolve(process.cwd(), 'apps/web/bundled-data'),
     resolve(process.cwd(), '../..'),
     resolve(process.cwd()),
   ];
