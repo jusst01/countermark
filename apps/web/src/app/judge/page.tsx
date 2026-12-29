@@ -1,13 +1,20 @@
 import Link from 'next/link';
 import { ArrowRight, CheckCircle2, ShieldAlert, FileCheck2, BarChart3 } from 'lucide-react';
+import { fetchSn19ChainAnchor, querySn45AlphaRidgeFeed, querySn6NuminousGraph } from '@countermark/core';
 import { ExecutionModeBadge } from '@/components/ExecutionModeBadge';
 import { loadTosDriftData } from '@/lib/server-data';
 
 export const dynamic = 'force-dynamic';
 
-export default function JudgePage() {
+export default async function JudgePage() {
   const { history } = loadTosDriftData();
   const latest = history[history.length - 1] ?? null;
+
+  const [sn6, sn45, sn19] = await Promise.all([
+    querySn6NuminousGraph({ entities: ['Amazon'] }),
+    querySn45AlphaRidgeFeed({ vendorName: 'OpenAI' }),
+    fetchSn19ChainAnchor(),
+  ]);
 
   const sn28Mode = process.env.SAYGM_API_KEY?.trim() ? 'CONFIGURED_READY' : 'NOT_CONFIGURED';
   const sn132Mode = process.env.KITANI_API_KEY?.trim() ? 'CONFIGURED_READY' : 'NOT_CONFIGURED';
@@ -132,14 +139,14 @@ export default function JudgePage() {
               <tr>
                 <td className="px-4 py-2.5 font-mono font-medium">SN6 Numinous</td>
                 <td className="px-4 py-2.5 text-muted">Corporate & subprocessor relationship graph</td>
-                <td className="px-4 py-2.5"><ExecutionModeBadge mode="LIVE_KEYLESS" /></td>
-                <td className="px-4 py-2.5 font-mono text-[11px]">$0 free keyless</td>
+                <td className="px-4 py-2.5"><ExecutionModeBadge mode={sn6.execution_mode} /></td>
+                <td className="px-4 py-2.5 font-mono text-[11px]">$0 free keyless ({sn6.latency_ms}ms)</td>
               </tr>
               <tr>
                 <td className="px-4 py-2.5 font-mono font-medium">SN45 AlphaRidge</td>
                 <td className="px-4 py-2.5 text-muted">Miner-verified news & regulatory incident feed</td>
-                <td className="px-4 py-2.5"><ExecutionModeBadge mode="LIVE_KEYLESS" /></td>
-                <td className="px-4 py-2.5 font-mono text-[11px]">$0 free keyless</td>
+                <td className="px-4 py-2.5"><ExecutionModeBadge mode={sn45.execution_mode} /></td>
+                <td className="px-4 py-2.5 font-mono text-[11px]">$0 free keyless ({sn45.latency_ms}ms)</td>
               </tr>
               <tr>
                 <td className="px-4 py-2.5 font-mono font-medium">SN75 Hippius</td>
@@ -150,8 +157,10 @@ export default function JudgePage() {
               <tr>
                 <td className="px-4 py-2.5 font-mono font-medium">SN19 Blockmachine</td>
                 <td className="px-4 py-2.5 text-muted">Finalized Bittensor Finney chain-time anchor</td>
-                <td className="px-4 py-2.5"><ExecutionModeBadge mode="LIVE_KEYLESS" /></td>
-                <td className="px-4 py-2.5 font-mono text-[11px]">$0 free keyless</td>
+                <td className="px-4 py-2.5"><ExecutionModeBadge mode={sn19.execution_mode} /></td>
+                <td className="px-4 py-2.5 font-mono text-[11px]">
+                  {sn19.data?.block_number ? `Finney #${sn19.data.block_number.toLocaleString('en-US')}` : `${sn19.latency_ms}ms`}
+                </td>
               </tr>
               <tr>
                 <td className="px-4 py-2.5 font-mono font-medium">SN22 Desearch</td>

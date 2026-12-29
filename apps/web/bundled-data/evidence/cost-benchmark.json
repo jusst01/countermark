@@ -1,13 +1,14 @@
 {
-  "schema_version": "countermark-cost-benchmark-v1",
-  "generated_at": "2026-12-29T03:06:50.596Z",
+  "schema_version": "countermark-cost-estimate-v2",
+  "estimation_method": "ARITHMETIC_LIST_PRICE_ESTIMATE (NOT metered billing invoice)",
+  "generated_at": "2026-12-29T07:10:51.467Z",
   "assumptions": {
     "contract_size": "5-page SaaS/AI MSA/DPA or freelance SOW (~3,200 input tokens)",
     "extractor_output_tokens": 750,
     "scrubbed_redline_input_tokens": 900,
     "redline_output_tokens": 1100,
     "pricing_checked_date": "2026-12-29",
-    "note": "Centralized rates reflect published list prices; Countermark SN6/SN45/SN19/SN132 cost $0 directly verified live. SN28 cost is an estimate against live api.saygm.com/v1/models pricing class; SN22 is optional."
+    "note": "Arithmetic estimate based on published list prices checked 2026-12-29 (NOT a metered invoice). SN6/SN45/SN19/SN132 free-tier cost $0 is directly verified; SN28 and SN22 figures are estimated per-audit token/search costs when credentials are active."
   },
   "stacks": {
     "countermark_6_subnet_base": {

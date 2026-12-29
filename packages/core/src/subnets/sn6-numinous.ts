@@ -93,7 +93,13 @@ export async function querySn6NuminousGraph(
 
         let matchedAlias: string | undefined;
         for (const t of aliasTargets) {
-          if (t.length >= 3 && (compLower === t || compLower.includes(t) || t.includes(compLower))) {
+          if (t.length < 3) continue;
+          const escaped = t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          const wordBoundaryHit =
+            t.length === 3
+              ? compLower === t
+              : compLower === t || new RegExp(`\\b${escaped}\\b`, 'i').test(compLower);
+          if (wordBoundaryHit) {
             matchedAlias = lowerQ !== compLower ? rawQuery : undefined;
             seenIds.add(entityId);
             matches.push({

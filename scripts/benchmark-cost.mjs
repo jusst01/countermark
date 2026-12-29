@@ -89,7 +89,8 @@ const centralizedCost = centralizedStack.breakdown.reduce((s, b) => s + b.cost_p
 const outsideCounselCost = 400; // Midpoint of $300-$500/hr for 1-hour inbound MSA/DPA first-pass review
 
 const report = {
-  schema_version: 'countermark-cost-benchmark-v1',
+  schema_version: 'countermark-cost-estimate-v2',
+  estimation_method: 'ARITHMETIC_LIST_PRICE_ESTIMATE (NOT metered billing invoice)',
   generated_at: new Date().toISOString(),
   assumptions: {
     contract_size: '5-page SaaS/AI MSA/DPA or freelance SOW (~3,200 input tokens)',
@@ -97,7 +98,7 @@ const report = {
     scrubbed_redline_input_tokens: redlineInputTokens,
     redline_output_tokens: redlineOutputTokens,
     pricing_checked_date: '2026-12-29',
-    note: 'Centralized rates reflect published list prices; Countermark SN6/SN45/SN19/SN132 cost $0 directly verified live. SN28 cost is an estimate against live api.saygm.com/v1/models pricing class; SN22 is optional.',
+    note: 'Arithmetic estimate based on published list prices checked 2026-12-29 (NOT a metered invoice). SN6/SN45/SN19/SN132 free-tier cost $0 is directly verified; SN28 and SN22 figures are estimated per-audit token/search costs when credentials are active.',
   },
   stacks: {
     countermark_6_subnet_base: {

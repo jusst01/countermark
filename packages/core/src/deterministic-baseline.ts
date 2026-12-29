@@ -57,9 +57,12 @@ const RULES: BaselineRule[] = [
     pattern: /[^.!?\n]*(?:Net[\s-]*(?:60|75|90|120)|within\s+(?:60|75|90|120)\s+(?:calendar\s+|business\s+)?days|pay[\s-]*when[\s-]*paid|only\s+after\s+client\s+receives?\s+payment)[^.!?\n]*[.!?]?/gi,
     legal_basis: 'California SB-988 (30-day default) & EU Late Payment Directive (2011/7/EU)',
     plain_english_risk: 'Delays payment to Net-60/90/120 or conditions payment on the client collecting from its own customer (pay-when-paid).',
-    replacement: () =>
-      'Client shall pay all undisputed invoices within Net 30 calendar days of invoice date, independent of payment from any third party. Undisputed overdue balances accrue statutory late interest and written-notice suspension rights.',
-    rationale: 'Replaces predatory Net-60/90/pay-when-paid terms with Net 30 consistent with CA SB-988 and EU Late Payment Directive.',
+    replacement: (original) => {
+      const amounts = original.match(/(?:USD\s*|IDR\s*|CHF\s*|Rp\s*|\$|€|£|¥)\s*\d[\d,.]*(?:\s*(?:USD|EUR|GBP|CHF|JPY|IDR|k|m|million|thousand))?/gi) ?? [];
+      const amountNote = amounts.length > 0 ? ` (${amounts.join(', ')})` : '';
+      return `Client shall pay all undisputed invoices${amountNote} within Net 30 calendar days of invoice date, independent of payment from any third party. Undisputed overdue balances accrue statutory late interest and written-notice suspension rights.`;
+    },
+    rationale: 'Replaces predatory Net-60/90/pay-when-paid terms with Net 30 while preserving exact invoice amounts.',
   },
   {
     trap_category: 'unilateral_termination_no_kill_fee',

@@ -2,7 +2,9 @@ import { deflateRawSync } from 'node:zlib';
 import type { AuditReceipt, RedlineSuggestion, VerifiedClause } from '../types.js';
 
 function escapeXml(raw: string): string {
+  // Strip XML 1.0 illegal control characters (including \u0000-\u0008, \u000B, \u000C form-feed, \u000E-\u001F, \uFFFE, \uFFFF)
   return raw
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -161,8 +163,8 @@ export function generateTrackChangesDocx(input: GenerateDocxInput): Buffer {
         `<w:p><w:r><w:rPr><w:sz w:val="18"/><w:color w:val="6B7280"/></w:rPr><w:t xml:space="preserve">Verified PDF Offset: Page ${clause.page}, chars ${clause.char_start}-${clause.char_end}  |  Slice SHA-256: ${escapeXml(clause.sha256_slice.slice(0, 16))}...</w:t></w:r></w:p>`
       );
 
-      if (redline) {
-        const diffStatus = redline.diff_guard.approved ? 'COMMERCIAL_LOCK_PASS' : 'HELD_MANUAL_REVIEW';
+      if (redline && redline.diff_guard.approved) {
+        const diffStatus = 'COMMERCIAL_LOCK_PASS';
         bodyParagraphs.push(
           `<w:p>` +
             `<w:commentRangeStart w:id="${commentId}"/>` +
@@ -182,6 +184,17 @@ export function generateTrackChangesDocx(input: GenerateDocxInput): Buffer {
           `<w:comment w:id="${commentId}" w:author="${escapeXml(author)}" w:date="${escapeXml(dateIso)}" w:initials="CM">` +
             `<w:p><w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">${escapeXml(clause.clause_id)} (${escapeXml(clause.legal_basis)}) — ${escapeXml(diffStatus)}: </w:t></w:r>` +
             `<w:r><w:t xml:space="preserve">${escapeXml(clause.plain_english_risk)} | Redline rationale: ${escapeXml(redline.rationale)} [Engine: ${escapeXml(redline.source_engine)}]</w:t></w:r></w:p>` +
+          `</w:comment>`
+        );
+      } else if (redline && !redline.diff_guard.approved) {
+        // Gate 2 BLOCKED: Do NOT emit <w:del>/<w:ins>; keep original text intact with warning margin comment.
+        bodyParagraphs.push(
+          `<w:p><w:commentRangeStart w:id="${commentId}"/><w:r><w:t xml:space="preserve">${escapeXml(clause.exact_source_slice)}</w:t></w:r><w:commentRangeEnd w:id="${commentId}"/><w:r><w:rPr><w:rStyle w:val="CommentReference"/></w:rPr><w:commentReference w:id="${commentId}"/></w:r></w:p>`
+        );
+        commentItems.push(
+          `<w:comment w:id="${commentId}" w:author="${escapeXml(author)}" w:date="${escapeXml(dateIso)}" w:initials="CM">` +
+            `<w:p><w:r><w:rPr><w:b/><w:color w:val="B45309"/></w:rPr><w:t xml:space="preserve">[HELD BY COMMERCIAL-LOCK DIFF GUARD — MANUAL REVIEW REQUIRED]: </w:t></w:r>` +
+            `<w:r><w:t xml:space="preserve">${escapeXml(redline.diff_guard.reason)} Automated redline was withheld from Track Changes to protect commercial terms. (${escapeXml(clause.plain_english_risk)})</w:t></w:r></w:p>` +
           `</w:comment>`
         );
       } else {

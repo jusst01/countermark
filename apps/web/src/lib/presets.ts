@@ -19,7 +19,7 @@ export const WORKBENCH_PRESETS: WorkbenchPreset[] = [
     vendor_name: 'OpenAI',
     subprocessors: ['Microsoft Azure', 'Cloudflare'],
     contract_type: 'vendor_ai_dpa',
-    expected_badge: 'CRITICAL RISK',
+    expected_badge: 'HIGH RISK',
     text: `Data Processing Addendum & API Terms — OpenAI Enterprise Draft.
 
 1. Data License & Model Training. Customer grants Vendor a perpetual, irrevocable, royalty-free license to Customer Data to train our AI models and improve our AI models across commercial product lines unless explicitly opted out at an enterprise tier.

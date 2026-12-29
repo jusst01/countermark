@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useEffect, useMemo } from 'react';
+import { useState, useRef, useMemo } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle,
@@ -92,7 +92,6 @@ export function WorkbenchClient() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const didAutoRunRef = useRef(false);
 
   function applyPreset(preset: WorkbenchPreset) {
     setSelectedPresetId(preset.id);
@@ -101,7 +100,8 @@ export function WorkbenchClient() {
     setContractText(preset.text);
     setPdfBase64(null);
     setUploadedFileName(null);
-    setIsEditing(false);
+    setActiveClauseId(null);
+    setResult(null);
     setError(null);
   }
 
@@ -191,13 +191,8 @@ export function WorkbenchClient() {
     }
   }
 
-  // Auto-load the default Enterprise AI DPA directly into the split-screen studio
-  useEffect(() => {
-    if (didAutoRunRef.current) return;
-    didAutoRunRef.current = true;
-    void runAudit({ preset: WORKBENCH_PRESETS[0] });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // Keep initial page load lightweight (no auto POST /api/audit on mount / bounce).
+  // Users trigger live review in 1 click via the button, any preset pill, or file upload.
 
   function focusClause(clauseId: string, scrollTarget: 'paper' | 'card') {
     setActiveClauseId(clauseId);
@@ -485,6 +480,29 @@ export function WorkbenchClient() {
                 ))}
               </div>
             </div>
+          ) : result?.status === 'UNREADABLE_PDF' ? (
+            <div className="p-6 sm:p-10 space-y-4">
+              <div className="flex items-start gap-3 rounded-lg border border-amber/40 bg-amber-bg/70 p-4">
+                <AlertTriangle className="h-5 w-5 text-amber shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <h3 className="font-serif text-xl font-semibold text-ink">
+                    Could Not Read PDF Text Safely
+                  </h3>
+                  <p className="text-sm leading-relaxed text-ink/85">
+                    {result.extraction_warning ||
+                      'This PDF appears to use scanned images or unsupported font encodings. We refused to mark it as low risk so hidden contract traps are never missed.'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsEditing(true)}
+                className="inline-flex items-center gap-2 rounded-md bg-ink px-4 py-2 text-xs font-semibold text-vellum hover:bg-ink/90"
+              >
+                <Edit3 className="h-3.5 w-3.5" />
+                Paste Contract Text Instead
+              </button>
+            </div>
           ) : (
             <div className="px-6 py-7 sm:px-10 sm:py-9 min-h-[420px]">
               {result ? (
@@ -526,9 +544,8 @@ export function WorkbenchClient() {
                   })}
                 </div>
               ) : (
-                <div className="flex h-72 flex-col items-center justify-center gap-2 text-muted">
-                  <Loader2 className="h-5 w-5 animate-spin text-emerald" />
-                  <p className="text-sm">Highlighting risky clauses inside the contract...</p>
+                <div className="font-serif text-[17px] leading-[1.78] text-ink/90 whitespace-pre-wrap max-w-[65ch]">
+                  {contractText}
                 </div>
               )}
             </div>
@@ -546,26 +563,34 @@ export function WorkbenchClient() {
                     <h2 className="font-serif text-xl font-semibold text-ink">
                       {result.status === 'BLOCKED_PROMPT_INJECTION'
                         ? 'Document Quarantined'
-                        : result.verified_clauses.length === 0
-                          ? 'No major traps detected'
-                          : `${result.verified_clauses.length} risky clause${result.verified_clauses.length === 1 ? '' : 's'} to revise`}
+                        : result.status === 'UNREADABLE_PDF'
+                          ? 'Unreadable PDF — Not Scored Safe'
+                          : result.verified_clauses.length === 0
+                            ? 'No major traps detected'
+                            : `${result.verified_clauses.length} risky clause${result.verified_clauses.length === 1 ? '' : 's'} to revise`}
                     </h2>
                     <p className="text-xs leading-relaxed text-muted">
                       {result.status === 'BLOCKED_PROMPT_INJECTION'
                         ? `${result.injection_scan.finding_count} hidden manipulation attempt(s) blocked before review.`
-                        : `Risk score ${result.risk_score}/100 · Every quote matched word-for-word in the document.`}
+                        : result.status === 'UNREADABLE_PDF'
+                          ? 'PDF text could not be extracted reliably. Paste selectable text to review.'
+                          : `Risk score ${result.risk_score}/100 · Every quote matched word-for-word in the document.`}
                     </p>
                   </div>
                   <span
                     className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
                       result.risk_band === 'CRITICAL' || result.risk_band === 'BLOCKED_INJECTION'
                         ? 'border-redline/30 bg-redline-bg text-redline'
-                        : result.risk_band === 'HIGH' || result.risk_band === 'MODERATE'
+                        : result.risk_band === 'HIGH' || result.risk_band === 'MODERATE' || result.risk_band === 'UNREADABLE_PDF'
                           ? 'border-amber/30 bg-amber-bg text-amber'
                           : 'border-emerald/30 bg-emerald-bg text-emerald'
                     }`}
                   >
-                    {result.risk_band === 'BLOCKED_INJECTION' ? 'Blocked' : `${result.risk_band.charAt(0)}${result.risk_band.slice(1).toLowerCase()}`}
+                    {result.risk_band === 'BLOCKED_INJECTION'
+                      ? 'Blocked'
+                      : result.risk_band === 'UNREADABLE_PDF'
+                        ? 'Unreadable'
+                        : `${result.risk_band.charAt(0)}${result.risk_band.slice(1).toLowerCase()}`}
                   </span>
                 </div>
 
@@ -588,10 +613,22 @@ export function WorkbenchClient() {
                 )}
               </>
             ) : (
-              <div className="space-y-2 py-2">
-                <div className="h-5 w-44 rounded bg-paper animate-pulse" />
-                <div className="h-3 w-full rounded bg-paper animate-pulse" />
-                <div className="h-10 w-full rounded bg-paper animate-pulse mt-3" />
+              <div className="space-y-3">
+                <div className="space-y-1">
+                  <h2 className="font-serif text-xl font-semibold text-ink">Ready to review</h2>
+                  <p className="text-xs leading-relaxed text-muted">
+                    Click below to highlight risky clauses, verify verbatim quotes, check live vendor background on Bittensor, and generate a Word Track-Changes <code className="font-mono">.docx</code>.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => void runAudit()}
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-ink px-4 py-2.5 text-sm font-semibold text-vellum hover:bg-ink/90 disabled:opacity-60 transition-colors"
+                >
+                  {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
+                  {loading ? 'Reviewing contract...' : 'Review This Contract Live'}
+                </button>
               </div>
             )}
           </div>
@@ -636,6 +673,16 @@ export function WorkbenchClient() {
                 </div>
 
                 <p className="text-xs leading-relaxed text-muted">{clause.plain_english_risk}</p>
+
+                {!redline.diff_guard.approved && (
+                  <div className="rounded-md border border-amber/40 bg-amber-bg/70 p-2.5 text-xs space-y-0.5">
+                    <p className="font-semibold text-amber flex items-center gap-1.5">
+                      <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                      Held by Commercial-Lock Guard — Manual Review Required
+                    </p>
+                    <p className="text-ink/85">{redline.diff_guard.reason} Automated Track-Changes insertion was withheld from the .docx file.</p>
+                  </div>
+                )}
 
                 {/* Compact Word-style Inline Diff */}
                 <div className="rounded-lg border border-rule bg-paper/70 p-3 space-y-2 text-xs leading-relaxed">
@@ -791,7 +838,7 @@ export function WorkbenchClient() {
             <div className="border-t border-rule p-5 space-y-5 bg-paper/30">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-xs text-muted max-w-2xl">
-                  Honest telemetry: unconfigured keyed subnets display <code className="font-mono">NOT CONFIGURED</code> and never return fake Bittensor output. Engine used for this review: <code className="font-mono text-ink">{result.receipt.extraction_engine}</code>.
+                  Honest telemetry: unconfigured keyed subnets display <code className="font-mono">NOT CONFIGURED</code> and never return fake Bittensor output. Extraction engine: <code className="font-mono text-ink">{result.receipt.extraction_engine}</code> · Redline engine: <code className="font-mono text-ink">{result.receipt.redline_engine}</code>.
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
                   <button

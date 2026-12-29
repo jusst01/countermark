@@ -1,101 +1,81 @@
 {
-  "schema_version": "countermark-ablation-v1",
-  "generated_at": "2026-12-29T03:06:50.650Z",
+  "schema_version": "countermark-ablation-v2",
+  "generated_at": "2026-12-29T07:10:51.407Z",
+  "corpus_execution": {
+    "contracts_tested": 30,
+    "vendor_excerpts": 20,
+    "freelance_contracts": 10,
+    "baseline_clauses_extracted": 52,
+    "gate1_quotes_verified": 52,
+    "gate1_quotes_rejected": 0,
+    "gate2_redlines_approved": 48,
+    "gate2_redlines_blocked": 4,
+    "gate3_attacks_blocked": "10/10"
+  },
   "baseline_full_stack": {
     "subnets_wired": 7,
-    "zero_card_base_subnets": 6,
-    "plug_and_play_subnets": 1,
-    "orthogonality_guarantee": "Every subnet operates on a distinct data class and privacy boundary (raw text TEE / scrubbed redline / corporate DKG / verified news / S3 vault / Finney RPC / live Web+X OSINT).",
+    "live_keyless_measured": 3,
+    "keyed_qualitative_entries": 4,
     "redundant_subnets_count": 0,
-    "full_capability_index": 100
+    "orthogonality_guarantee": "Each subnet operates on a distinct data class and privacy boundary (raw text TEE / scrubbed redline / corporate DKG / verified news / S3 vault / Finney RPC / live Web+X OSINT)."
   },
   "ablations": [
     {
-      "removed_subnet": "SN28",
-      "subnet_name": "SayGM (Intel TDX TEE)",
-      "capability_role": "Confidential hardware-enclave trap extraction on raw NDA/MSA text",
-      "replacement_if_removed": "Local regex baseline only (cannot interpret nuanced or novel legal drafting)",
-      "measured_delta": {
-        "confidential_tee_protection": "LOST (raw NDA confidentiality conflict returns)",
-        "novel_clause_recall_est": "-38% on paraphrased enterprise DPA language",
-        "bonus_tier_impact": "Drops from 6+1 to 5+1 subnets",
-        "system_score_after_removal": 76
-      },
-      "redundant_with_any_other_subnet": false
-    },
-    {
-      "removed_subnet": "SN132",
-      "subnet_name": "Kitani (Uncensored Redliner)",
-      "capability_role": "Non-refusal surgical redlines + 3-tone negotiation emails on scrubbed clauses",
-      "replacement_if_removed": "Static deterministic redline templates (cannot adapt tone/counter-language to bespoke clauses)",
-      "measured_delta": {
-        "non_refusal_custom_redlines": "LOST (risk of \"cannot give legal advice\" refusals or rigid templates)",
-        "bespoke_negotiation_emails": "LOST (drops to static templates)",
-        "privacy_split_integrity": "Maintained, but output adaptability degrades",
-        "system_score_after_removal": 82
-      },
-      "redundant_with_any_other_subnet": false
-    },
-    {
       "removed_subnet": "SN6",
       "subnet_name": "Numinous (Corporate Graph)",
-      "capability_role": "Vendor & DPA subprocessor parent-entity and relationship graph (70,204+ links)",
-      "replacement_if_removed": "Zero corporate structure awareness (cannot map AWS→Amazon, Azure→Microsoft, GitHub→Microsoft)",
-      "measured_delta": {
-        "subprocessor_parent_visibility": "LOST (blind to corporate concentration risk)",
-        "live_keyless_verification": "1 fewer live keyless Bittensor source",
-        "system_score_after_removal": 86
-      },
+      "evidence_type": "MEASURED_LIVE_KEYLESS",
+      "capability_role": "Corporate & DPA subprocessor parent-entity graph",
+      "measured_delta": "With SN6: 5 matched corporate entities across 98 indexed companies (live). Without SN6: 0 corporate links (100% loss of parent-entity awareness).",
       "redundant_with_any_other_subnet": false
     },
     {
       "removed_subnet": "SN45",
       "subnet_name": "AlphaRidge (Verified News)",
-      "capability_role": "Miner-submitted, validator-corroborated legal/market/sector news with hotkey receipts",
-      "replacement_if_removed": "No cryptographically receipted real-time news feed checking vendor sector incidents",
-      "measured_delta": {
-        "miner_verified_news_feed": "LOST (removes live corroborated incident stream & hotkey receipts)",
-        "tos_drift_enrichment": "LOST on daily snapshots",
-        "system_score_after_removal": 89
-      },
-      "redundant_with_any_other_subnet": false
-    },
-    {
-      "removed_subnet": "SN75",
-      "subnet_name": "Hippius (Decentralized S3 Vault)",
-      "capability_role": "Immutable decentralized persistence of RFC-8785 receipt JSON + Track-Changes .docx",
-      "replacement_if_removed": "Local ephemeral SHA-256 staging only (cannot retrieve shareable proof URL cross-device)",
-      "measured_delta": {
-        "immutable_shareable_proof_url": "LOST (reverts to LOCAL_SHA256_STAGED)",
-        "decentralized_audit_trail": "LOST for enterprise compliance retention",
-        "system_score_after_removal": 88
-      },
+      "evidence_type": "MEASURED_LIVE_KEYLESS",
+      "capability_role": "Miner-submitted, validator-corroborated news & incident feed",
+      "measured_delta": "With SN45: 50 live miner-receipted news items scanned (1 matching corpus vendor names). Without SN45: 0 live corroborated news receipts.",
       "redundant_with_any_other_subnet": false
     },
     {
       "removed_subnet": "SN19",
       "subnet_name": "Blockmachine (Finney RPC)",
-      "capability_role": "Finalized Bittensor Finney chain-time existence anchor for audits & ToS-Drift snapshots",
-      "replacement_if_removed": "No independent chain-time proof proving when a vendor ToS or contract audit existed",
-      "measured_delta": {
-        "finney_block_timestamp_proof": "LOST (cannot prove audit/ToS snapshot predates silent vendor edit)",
-        "tos_drift_immutability": "LOST",
-        "system_score_after_removal": 90
-      },
+      "evidence_type": "MEASURED_LIVE_KEYLESS",
+      "capability_role": "Finalized Bittensor Finney chain-time existence anchor",
+      "measured_delta": "With SN19: Anchored to finalized Finney block #9826981. Without SN19: 0 independent chain-time proofs.",
+      "redundant_with_any_other_subnet": false
+    },
+    {
+      "removed_subnet": "SN28",
+      "subnet_name": "SayGM (Intel TDX TEE)",
+      "evidence_type": "ARCHITECTURAL_DEPENDENCY_QUALITATIVE",
+      "capability_role": "Confidential hardware-enclave trap extraction on raw NDA/MSA text",
+      "measured_delta": "Requires SAYGM_API_KEY for live quantitative ablation. Architecturally, removing SN28 removes Intel TDX enclave confidentiality and falls back to LOCAL_DETERMINISTIC_BASELINE (regex only).",
+      "redundant_with_any_other_subnet": false
+    },
+    {
+      "removed_subnet": "SN132",
+      "subnet_name": "Kitani (Uncensored Redliner)",
+      "evidence_type": "ARCHITECTURAL_DEPENDENCY_QUALITATIVE",
+      "capability_role": "Non-refusal bespoke redlines + 3-tone emails on PII-scrubbed clauses",
+      "measured_delta": "Requires KITANI_API_KEY for live quantitative ablation. Architecturally, removing SN132 falls back to static deterministic redline templates.",
+      "redundant_with_any_other_subnet": false
+    },
+    {
+      "removed_subnet": "SN75",
+      "subnet_name": "Hippius (Decentralized S3 Vault)",
+      "evidence_type": "ARCHITECTURAL_DEPENDENCY_QUALITATIVE",
+      "capability_role": "Immutable decentralized S3 storage for RFC-8785 receipts & .docx",
+      "measured_delta": "Requires HIPPIUS_* S3 credentials for live upload. Without SN75, receipts revert honestly to LOCAL_SHA256_STAGED (no shareable decentralized vault URL).",
       "redundant_with_any_other_subnet": false
     },
     {
       "removed_subnet": "SN22",
       "subnet_name": "Desearch (Plug-and-Play #7)",
-      "capability_role": "Live web & X breach / unpaid-invoice / silent ToS-change OSINT (vendor-name-only query)",
-      "replacement_if_removed": "Relies strictly on structured DKG (SN6) + curated miner news (SN45); misses breaking X backlash",
-      "measured_delta": {
-        "live_x_and_web_backlash_signal": "LOST (cannot catch viral unpaid-invoice complaints or fresh breaches)",
-        "note": "Plug-and-play Subnet #7 activates automatically when DESEARCH_API_KEY is supplied (no Bearer prefix).",
-        "system_score_after_removal": 89
-      },
+      "evidence_type": "ARCHITECTURAL_DEPENDENCY_QUALITATIVE",
+      "capability_role": "Live web & X breach / unpaid-invoice OSINT (vendor-name-only query)",
+      "measured_delta": "Requires DESEARCH_API_KEY (raw Authorization header, NO Bearer prefix) for live ablation. Without SN22, web/X breaking backlash signals are unavailable.",
       "redundant_with_any_other_subnet": false
     }
   ],
-  "methodology_note": "Qualitative impact assessments describe architectural loss; live operational metrics for SN6, SN45, and SN19 are measured directly by scripts/tos-drift-watcher.mjs and packages/core live integration tests. Inspired by best-in-class empirical reporting."
+  "methodology_note": "Zero invented scores: SN6, SN45, SN19, and Gates 1/2/3 report real measured outputs executed against data/benchmark/. SN28, SN132, SN75, and SN22 are explicitly marked ARCHITECTURAL_DEPENDENCY_QUALITATIVE until their API credentials are active in production."
 }

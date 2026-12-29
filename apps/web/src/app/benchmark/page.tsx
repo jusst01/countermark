@@ -41,21 +41,29 @@ interface CostReport {
 interface AblationEntry {
   removed_subnet: string;
   subnet_name: string;
+  evidence_type?: string;
   capability_role: string;
-  measured_delta: {
-    system_score_after_removal: number;
-    [key: string]: unknown;
-  };
+  measured_delta: string;
   redundant_with_any_other_subnet: boolean;
 }
 
 interface AblationReport {
+  corpus_execution?: {
+    contracts_tested: number;
+    gate1_quotes_verified: number;
+    baseline_clauses_extracted: number;
+    gate2_redlines_approved: number;
+    gate2_redlines_blocked: number;
+    gate3_attacks_blocked: string;
+  };
   baseline_full_stack?: {
     subnets_wired: number;
+    live_keyless_measured?: number;
+    keyed_qualitative_entries?: number;
     redundant_subnets_count: number;
-    full_capability_index: number;
   };
   ablations?: AblationEntry[];
+  methodology_note?: string;
 }
 
 export default function BenchmarkPage() {
@@ -90,7 +98,12 @@ export default function BenchmarkPage() {
 
       {/* Cost Comparison */}
       <section className="space-y-4">
-        <h2 className="font-serif text-2xl font-semibold text-ink">Cost per 5-Page Contract Audit</h2>
+        <div className="space-y-1">
+          <h2 className="font-serif text-2xl font-semibold text-ink">Estimated Cost per 5-Page Contract Audit</h2>
+          <p className="text-xs text-muted">
+            Arithmetic estimate from published list rates (checked 2026-12-29), not a metered billing invoice. SN6, SN45, SN19, and SN132 free-tier costs are $0.
+          </p>
+        </div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-lg border border-emerald/40 bg-emerald-bg p-4 space-y-1">
             <p className="text-xs font-medium text-emerald">Countermark 6-SN Zero-Card</p>
@@ -128,7 +141,14 @@ export default function BenchmarkPage() {
       {/* Per-Subnet Ablation Table */}
       <section className="rounded-lg border border-rule bg-vellum overflow-hidden">
         <div className="border-b border-rule bg-paper px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-serif text-xl font-semibold text-ink">Per-Subnet Ablation Table (Zero Redundant Subnets)</h2>
+          <div>
+            <h2 className="font-serif text-xl font-semibold text-ink">Per-Subnet Ablation & Dependency Matrix</h2>
+            {ablation.corpus_execution && (
+              <p className="text-xs text-muted mt-0.5">
+                Corpus executed: {ablation.corpus_execution.contracts_tested} contracts · Gate 1 {ablation.corpus_execution.gate1_quotes_verified}/{ablation.corpus_execution.baseline_clauses_extracted} verified · Gate 2 {ablation.corpus_execution.gate2_redlines_approved} approved / {ablation.corpus_execution.gate2_redlines_blocked} held · Gate 3 {ablation.corpus_execution.gate3_attacks_blocked} blocked
+              </p>
+            )}
+          </div>
           <span className="font-mono text-xs text-emerald tabular-nums">
             {ablation.baseline_full_stack?.redundant_subnets_count ?? 0} redundant / {ablation.baseline_full_stack?.subnets_wired ?? 7} wired
           </span>
@@ -138,8 +158,8 @@ export default function BenchmarkPage() {
             <thead className="border-b border-rule bg-paper/50 text-muted">
               <tr>
                 <th className="px-4 py-2.5 font-medium">Removed Subnet</th>
-                <th className="px-4 py-2.5 font-medium">Distinct Role</th>
-                <th className="px-4 py-2.5 font-medium text-right">Score After Removal</th>
+                <th className="px-4 py-2.5 font-medium">Evidence Type</th>
+                <th className="px-4 py-2.5 font-medium">Observed / Architectural Impact</th>
                 <th className="px-4 py-2.5 font-medium">Redundant?</th>
               </tr>
             </thead>
@@ -150,10 +170,12 @@ export default function BenchmarkPage() {
                     <span className="font-mono mr-1.5">{row.removed_subnet}</span>
                     <span className="text-muted font-normal">{row.subnet_name}</span>
                   </td>
-                  <td className="px-4 py-2.5 text-muted">{row.capability_role}</td>
-                  <td className="px-4 py-2.5 font-mono text-right tabular-nums text-redline">
-                    {row.measured_delta.system_score_after_removal}/100
+                  <td className="px-4 py-2.5 font-mono text-[10px] whitespace-nowrap">
+                    <span className={row.evidence_type === 'MEASURED_LIVE_KEYLESS' ? 'text-emerald' : 'text-amber'}>
+                      {row.evidence_type === 'MEASURED_LIVE_KEYLESS' ? 'MEASURED LIVE' : 'QUALITATIVE'}
+                    </span>
                   </td>
+                  <td className="px-4 py-2.5 text-muted max-w-md">{row.measured_delta}</td>
                   <td className="px-4 py-2.5 font-mono text-[11px] text-emerald">
                     {row.redundant_with_any_other_subnet ? 'YES' : 'NO'}
                   </td>
@@ -162,6 +184,11 @@ export default function BenchmarkPage() {
             </tbody>
           </table>
         </div>
+        {ablation.methodology_note && (
+          <p className="border-t border-rule bg-paper/40 px-5 py-2.5 text-[11px] text-muted">
+            {ablation.methodology_note}
+          </p>
+        )}
       </section>
 
       {/* Daily Live ToS-Drift Timeline */}

@@ -1,7 +1,7 @@
 {
   "schema_version": "countermark-tos-drift-v1",
   "date": "2026-12-29",
-  "captured_at": "2026-12-29T03:06:50.715Z",
+  "captured_at": "2026-12-29T06:00:01.503Z",
   "previous_snapshot_date": null,
   "summary": {
     "vendors_tracked": 20,
@@ -15,30 +15,30 @@
     "sn19_blockmachine": {
       "execution_mode": "LIVE_KEYLESS",
       "rpc_url": "https://rpc.blockmachine.io",
-      "block_number": 9825761,
-      "block_hash": "0x2de325b95515b2693062c4b34e8cd6f786a28030beb5664c9c9c837d508e2c97",
-      "parent_hash": "0x3fde54d5f110aed041166a4a7ebdcb4435859392064f5635988c991fb40662c2"
+      "block_number": 9826627,
+      "block_hash": "0xa51b50fc881c515bcfbce570f4460b05d805d58a6a72b96046c0ebbbc6e4d827",
+      "parent_hash": "0x7587e47f253366d1f861141fa1684518b7c09a73d63443c358fb7ff7cda00da2"
     },
     "sn6_numinous": {
       "execution_mode": "LIVE_KEYLESS",
       "url": "https://api.numinouslabs.io/api/v3/dkg/graph/companies",
       "companies_indexed": 98,
-      "total_relationships_sum": 42678,
+      "total_relationships_sum": 42917,
       "top_5": [
         {
           "name": "Walmart",
-          "relationships": 1864,
-          "latest_at": "2026-12-28T00:26:05Z"
-        },
-        {
-          "name": "Netflix",
-          "relationships": 1404,
-          "latest_at": "2026-12-28T03:05:19Z"
+          "relationships": 1907,
+          "latest_at": "2026-12-29T04:45:00Z"
         },
         {
           "name": "Amazon",
-          "relationships": 2663,
-          "latest_at": "2026-12-27T16:30:33Z"
+          "relationships": 2719,
+          "latest_at": "2026-12-29T03:33:11Z"
+        },
+        {
+          "name": "Netflix",
+          "relationships": 1420,
+          "latest_at": "2026-12-29T02:11:05Z"
         },
         {
           "name": "Russia",
@@ -47,8 +47,8 @@
         },
         {
           "name": "Meta",
-          "relationships": 1216,
-          "latest_at": "2026-12-27T17:00:19Z"
+          "relationships": 1217,
+          "latest_at": "2026-12-28T05:49:09Z"
         }
       ]
     },
@@ -56,8 +56,8 @@
       "execution_mode": "LIVE_KEYLESS",
       "url": "https://api.alpharidge.ai/dashboard/items",
       "items_scanned": 50,
-      "latest_hotkey": "5GsdEiqKKZRSRm5hinu57eTFAEcgT8fxiechZCN9ZQ1qUfeN",
-      "latest_received_at": "2026-12-29T03:04:18.228Z",
+      "latest_hotkey": "5D4kp6qeD3asevgqv1eC73uQ2r6AFVYbSfpNPQLfJwgoJetK",
+      "latest_received_at": "2026-12-29T05:57:02.110Z",
       "latest_headline": null
     }
   },
@@ -68,7 +68,7 @@
       "url": "https://openai.com/policies/business-terms/",
       "status": "LIVE_FETCHED",
       "http_status": 200,
-      "latency_ms": 170,
+      "latency_ms": 184,
       "bytes": 48512,
       "word_count": 7380,
       "content_sha256": "f02ee57d702318c53d3c088b97455d6651beed5f47bd469ee23991d1ee7fb201",
@@ -93,7 +93,7 @@
       "url": "https://www.anthropic.com/legal/commercial-terms",
       "status": "LIVE_FETCHED",
       "http_status": 200,
-      "latency_ms": 119,
+      "latency_ms": 1960,
       "bytes": 25479,
       "word_count": 3913,
       "content_sha256": "899ee27f3977b957fb32c821df2af0a7dddf0fdd359b519a0a2803ef9d1a0d19",
@@ -118,7 +118,7 @@
       "url": "https://aws.amazon.com/agreement/",
       "status": "LIVE_FETCHED",
       "http_status": 200,
-      "latency_ms": 270,
+      "latency_ms": 218,
       "bytes": 68359,
       "word_count": 10873,
       "content_sha256": "7b97451e0bb3aa2dfc667c6d461a7ebac4d1190b55d403659bbefd1f79ecf8b6",
@@ -143,7 +143,7 @@
       "url": "https://cloud.google.com/terms",
       "status": "LIVE_FETCHED",
       "http_status": 200,
-      "latency_ms": 718,
+      "latency_ms": 489,
       "bytes": 97952,
       "word_count": 14223,
       "content_sha256": "bf631575c7b744eba747ad478da5eebaa6f364d6c9c3c82570dafaba504f72ec",
@@ -168,7 +168,7 @@
       "url": "https://www.microsoft.com/licensing/terms/productoffering/MicrosoftAzure/all",
       "status": "LIVE_FETCHED",
       "http_status": 200,
-      "latency_ms": 870,
+      "latency_ms": 1197,
       "bytes": 5477,
       "word_count": 720,
       "content_sha256": "6076090788d5ddc8bccf8bc1dee3ef70dbf5ac6c8e3c3979da990f6a3d461142",
@@ -193,7 +193,7 @@
       "url": "https://stripe.com/legal/ssa",
       "status": "LIVE_FETCHED",
       "http_status": 200,
-      "latency_ms": 33,
+      "latency_ms": 38,
       "bytes": 129504,
       "word_count": 19976,
       "content_sha256": "bd3260e31caf8cf4bfd372e351805d326cffa49edc9ed2e28cde243a368ee5c3",
@@ -218,7 +218,7 @@
       "url": "https://docs.github.com/en/site-policy/github-terms/github-terms-of-service",
       "status": "LIVE_FETCHED",
       "http_status": 200,
-      "latency_ms": 366,
+      "latency_ms": 440,
       "bytes": 49522,
       "word_count": 7915,
       "content_sha256": "92cccdda93066253de11c72361880f1626439a8d654d5bd6e907df950acdd47a",
@@ -243,7 +243,7 @@
       "url": "https://www.figma.com/legal/tos/",
       "status": "LIVE_FETCHED",
       "http_status": 200,
-      "latency_ms": 330,
+      "latency_ms": 298,
       "bytes": 41279,
       "word_count": 6316,
       "content_sha256": "8ae92269a805f30bed0dcfb1e6b1827003ab10ac06967bca525b72ac5f42b02c",
@@ -268,7 +268,7 @@
       "url": "https://vercel.com/legal/terms",
       "status": "LIVE_FETCHED",
       "http_status": 200,
-      "latency_ms": 129,
+      "latency_ms": 194,
       "bytes": 55370,
       "word_count": 8560,
       "content_sha256": "42a4ebb44ba0107b2e8ac0ad6c9db4e9fb2b46727ad84b5fdbfa644f0c9be637",
@@ -293,7 +293,7 @@
       "url": "https://linear.app/terms",
       "status": "LIVE_FETCHED",
       "http_status": 200,
-      "latency_ms": 150,
+      "latency_ms": 173,
       "bytes": 37803,
       "word_count": 5717,
       "content_sha256": "711ea8d0582bc91d9f73e32859588aef43d38991d6b46e3822d88aef06cf742d",
@@ -318,7 +318,7 @@
       "url": "https://www.notion.so/notion/Terms-and-Privacy-28ffdd083dc3473e9c2da6ec011b58ac",
       "status": "LIVE_FETCHED",
       "http_status": 200,
-      "latency_ms": 128,
+      "latency_ms": 107,
       "bytes": 6,
       "word_count": 1,
       "content_sha256": "73bcfe98830b53a1cabd2fa68c6ba8819adcfb9b0566f7ed5d455582d47973ed",
@@ -343,7 +343,7 @@
       "url": "https://www.facebook.com/legal/commercial_terms",
       "status": "LIVE_FETCHED",
       "http_status": 200,
-      "latency_ms": 104,
+      "latency_ms": 124,
       "bytes": 17264,
       "word_count": 2828,
       "content_sha256": "b126c4c6cd1dd7d4ace66941c39aea821237cbbf392f349d6911cbf117c9b320",
@@ -368,7 +368,7 @@
       "url": "https://www.cloudflare.com/terms/",
       "status": "LIVE_FETCHED",
       "http_status": 200,
-      "latency_ms": 223,
+      "latency_ms": 144,
       "bytes": 42540,
       "word_count": 6641,
       "content_sha256": "435ca338410b54d4ec06929f8166c7fdbe7213c473c77b148023cc1f4dbeac6e",
@@ -393,7 +393,7 @@
       "url": "https://slack.com/terms-of-service",
       "status": "LIVE_FETCHED",
       "http_status": 200,
-      "latency_ms": 249,
+      "latency_ms": 244,
       "bytes": 7130,
       "word_count": 1017,
       "content_sha256": "8a981970dc1b94924fba953b58c2ee0a3b59c11f089a32232383e9bfa953cc9a",
@@ -418,7 +418,7 @@
       "url": "https://legal.hubspot.com/terms-of-service",
       "status": "LIVE_FETCHED",
       "http_status": 200,
-      "latency_ms": 624,
+      "latency_ms": 375,
       "bytes": 76105,
       "word_count": 11587,
       "content_sha256": "217776826542cc6a3ccda9672c93cbfec0ca01b13b3dc0d97b5b97c97ce42826",
@@ -443,7 +443,7 @@
       "url": "https://www.datadoghq.com/legal/msa/",
       "status": "LIVE_FETCHED",
       "http_status": 200,
-      "latency_ms": 260,
+      "latency_ms": 185,
       "bytes": 72928,
       "word_count": 10689,
       "content_sha256": "bce080f0b04cfd79906eb66a69ed9438cb16a93654d10ce4cb5d67ba61290244",
@@ -493,7 +493,7 @@
       "url": "https://openrouter.ai/terms",
       "status": "LIVE_FETCHED",
       "http_status": 200,
-      "latency_ms": 99,
+      "latency_ms": 114,
       "bytes": 57865,
       "word_count": 9102,
       "content_sha256": "e23b140b6c4ccfdb13823b8dccda42823a801cc45d0d57913c49fe5704933a88",
@@ -518,7 +518,7 @@
       "url": "https://cohere.com/terms-of-use",
       "status": "LIVE_FETCHED",
       "http_status": 200,
-      "latency_ms": 261,
+      "latency_ms": 283,
       "bytes": 56881,
       "word_count": 9002,
       "content_sha256": "e48d424a2a05f82c9c3da8ce6954f8dbc97ac2956d70600480b86f35c70bab97",
@@ -543,7 +543,7 @@
       "url": "https://mistral.ai/terms/",
       "status": "LIVE_FETCHED",
       "http_status": 200,
-      "latency_ms": 460,
+      "latency_ms": 489,
       "bytes": 1918,
       "word_count": 302,
       "content_sha256": "0859e706cd96ce6d74bcdbe202daa158d63607f8d31b68daf0d3c4136063004e",
@@ -563,5 +563,5 @@
       }
     }
   ],
-  "snapshot_sha256": "b24bc698651cceed227f02a6dbfa3b15cf4a319e529c5ab43ed5ca1f976c7954"
+  "snapshot_sha256": "07f2cdb56b60c3aaaef865869fb3010850b4069c613aab48fae1636de8d90c02"
 }

@@ -137,13 +137,33 @@ export function extractDocument(input: { text?: string; pdfBuffer?: Buffer }): E
     if (fallbackLines.length > 0) extractedLines.push(fallbackLines.join(' '));
   }
 
+  const visibleText = extractedLines.join('\n').trim() || (input.text ?? '');
+  const words = visibleText.split(/\s+/).filter((w) => /[A-Za-z0-9]{2,}/.test(w));
+  const nonPrintableCount = (visibleText.match(/[^\x09\x0A\x0C\x0D\x20-\x7E\u00A0-\u024F\u2010-\u2027\u20AC\u00A3\u00A5]/g) ?? []).length;
+  const garbledRatio = visibleText.length > 0 ? nonPrintableCount / visibleText.length : 0;
+
+  let extractionLowConfidence = false;
+  let extractionReason: string | undefined;
+
+  if (visibleText.length === 0 || (words.length < 15 && /\/Encoding\s*\/Identity-H\b/.test(latin))) {
+    extractionLowConfidence = true;
+    extractionReason =
+      'This PDF appears to use scanned images or custom Identity-H font encodings without readable text. Please paste the contract text directly or upload a selectable-text PDF so no risks are missed.';
+  } else if (visibleText.length > 40 && garbledRatio > 0.35) {
+    extractionLowConfidence = true;
+    extractionReason =
+      'More than 35% of extracted PDF characters appear garbled or encoded. Please paste the contract text directly or upload a clean text PDF.';
+  }
+
   return {
-    visibleText: extractedLines.join('\n').trim() || (input.text ?? ''),
+    visibleText,
     pageCount,
     isPdf: true,
     rawPdfOperators,
     metadataText: metaChunks.join('\n'),
     annotationText: annotChunks.join('\n'),
     warnings,
+    extractionLowConfidence,
+    extractionReason,
   };
 }

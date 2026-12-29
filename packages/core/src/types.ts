@@ -77,7 +77,7 @@ export interface RejectedQuote {
   clause_id: string;
   trap_category: TrapCategory;
   attempted_quote: string;
-  reason: 'NOT_FOUND_IN_SOURCE' | 'EMPTY_QUOTE' | 'PARAPHRASED_MISMATCH';
+  reason: 'NOT_FOUND_IN_SOURCE' | 'EMPTY_QUOTE' | 'PARAPHRASED_MISMATCH' | 'TOO_SHORT_QUOTE' | 'CROSS_PAGE_QUOTE';
   source_engine: 'SN28_TEE' | 'LOCAL_DETERMINISTIC_BASELINE';
 }
 
@@ -85,6 +85,7 @@ export interface CommercialInvariant {
   currency_amounts: string[];
   percentages: string[];
   payment_terms: string[];
+  duration_terms: string[];
   dates: string[];
   parties: string[];
 }
@@ -253,7 +254,8 @@ export interface AuditReceipt {
     blocked_count: number;
   };
   risk_score: number;
-  risk_band: 'LOW' | 'MODERATE' | 'HIGH' | 'CRITICAL' | 'BLOCKED_INJECTION';
+  risk_band: 'LOW' | 'MODERATE' | 'HIGH' | 'CRITICAL' | 'BLOCKED_INJECTION' | 'UNREADABLE_PDF';
+  extraction_warning?: string;
   verified_clauses: Array<{
     clause_id: string;
     trap_category: TrapCategory;
@@ -304,14 +306,15 @@ export interface AuditRequest {
 
 export interface AuditResult {
   audit_id: string;
-  status: 'COMPLETED' | 'BLOCKED_PROMPT_INJECTION';
+  status: 'COMPLETED' | 'BLOCKED_PROMPT_INJECTION' | 'UNREADABLE_PDF';
   source_text: string;
   page_count: number;
   vendor_name: string;
   subprocessors: string[];
   contract_type: ContractType;
   risk_score: number;
-  risk_band: 'LOW' | 'MODERATE' | 'HIGH' | 'CRITICAL' | 'BLOCKED_INJECTION';
+  risk_band: 'LOW' | 'MODERATE' | 'HIGH' | 'CRITICAL' | 'BLOCKED_INJECTION' | 'UNREADABLE_PDF';
+  extraction_warning?: string;
   injection_scan: InjectionScanResult;
   verified_clauses: VerifiedClause[];
   rejected_quotes: RejectedQuote[];
@@ -344,4 +347,6 @@ export interface ExtractedDocument {
   metadataText: string;
   annotationText: string;
   warnings: string[];
+  extractionLowConfidence?: boolean;
+  extractionReason?: string;
 }

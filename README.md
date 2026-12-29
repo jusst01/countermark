@@ -59,7 +59,7 @@ node scripts/ablation-study.mjs             # Per-subnet ablation proving 0 redu
 
 Day-1 snapshot (`2026-12-29`): **20/20 vendor URLs fetched live**, 0 blocked, 0 errors, anchored to Bittensor Finney block `#9825761`, SN6 `98` top entities indexed, SN45 `50` live miner items.
 
-Measured cost per 5-page contract audit (`evidence/cost-benchmark.json`):
+Estimated unit cost per 5-page contract audit (`evidence/cost-benchmark.json`, arithmetic estimate from published list prices — not a metered billing invoice):
 - Countermark 6-SN Zero-Card Base: **\$0.000705** (**98.0% lower** than centralized GPT-4o + Perplexity + S3 baseline at **\$0.035250**)
 - Countermark 7-SN (+SN22 Desearch): **\$0.003205**
 - Outside legal counsel (1-hr first pass): **\$300–\$500**

@@ -97,6 +97,79 @@ export async function runContractAudit(request: AuditRequest): Promise<AuditResu
   // ------------------------------------------------------------------
   const injection_scan = scanForPromptInjection(doc);
 
+  if (doc.extractionLowConfidence && !injection_scan.blocked) {
+    const warn =
+      doc.extractionReason ||
+      'PDF text extraction yielded unreadable or insufficient content. Please paste text directly or upload a selectable-text PDF.';
+    const receiptBase: Omit<AuditReceipt, 'canonical_sha256'> = {
+      schema_version: 'countermark-receipt-v1',
+      audit_id,
+      created_at,
+      contract_type,
+      vendor_name,
+      subprocessors,
+      document_sha256,
+      document_bytes: Buffer.byteLength(sourceText, 'utf8'),
+      page_count: doc.pageCount,
+      extraction_engine: 'BLOCKED_PRE_TEE',
+      redline_engine: 'BLOCKED_PRE_TEE',
+      injection_gate: { safe: true, blocked: false, finding_count: 0, vectors: [] },
+      quote_gate: { extracted_count: 0, verified_count: 0, rejected_count: 0 },
+      diff_gate: { evaluated_count: 0, approved_count: 0, blocked_count: 0 },
+      risk_score: 0,
+      risk_band: 'UNREADABLE_PDF',
+      extraction_warning: warn,
+      verified_clauses: [],
+      rejected_quotes: [],
+      chain_anchor: null,
+      vault: {
+        audit_id,
+        storage_mode: 'LOCAL_SHA256_STAGED',
+        key: `receipts/${audit_id}.json`,
+        sha256_receipt: document_sha256,
+        staged_at: created_at,
+      },
+      subnet_summary: [],
+      total_cost_usd: 0,
+      total_latency_ms: Date.now() - pipelineStart,
+      disclaimer: LEGAL_DISCLAIMER,
+    };
+    const receipt: AuditReceipt = {
+      ...receiptBase,
+      canonical_sha256: computeReceiptHash(receiptBase),
+    };
+    return {
+      audit_id,
+      status: 'UNREADABLE_PDF',
+      source_text: sourceText,
+      page_count: doc.pageCount,
+      vendor_name,
+      subprocessors,
+      contract_type,
+      risk_score: 0,
+      risk_band: 'UNREADABLE_PDF',
+      extraction_warning: warn,
+      injection_scan,
+      verified_clauses: [],
+      rejected_quotes: [],
+      redlines: [],
+      vendor_intel: { numinous: null, alpharidge: null, desearch: null },
+      chain_anchor: null,
+      vault: receipt.vault,
+      subnet_hops: [],
+      receipt,
+      docx_base64: null,
+      docx_filename: null,
+      privacy_split_log: {
+        raw_text_sent_to: [],
+        scrubbed_clauses_sent_to: [],
+        vendor_name_only_sent_to: [],
+        hash_only_sent_to: [],
+      },
+      disclaimer: LEGAL_DISCLAIMER,
+    };
+  }
+
   if (injection_scan.blocked) {
     const blockedHops: SubnetHopResult[] = allowLive
       ? [await fetchSn19ChainAnchor({ fetchImpl })]

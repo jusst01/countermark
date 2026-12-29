@@ -79,12 +79,34 @@ export function verifyQuotes(
       continue;
     }
 
+    const quoteWords = rawQuote.split(/\s+/).filter(Boolean);
+    if (rawQuote.length < 12 || quoteWords.length < 3) {
+      rejected_quotes.push({
+        clause_id: clause.clause_id,
+        trap_category: clause.trap_category,
+        attempted_quote: rawQuote,
+        reason: 'TOO_SHORT_QUOTE',
+        source_engine: clause.source_engine,
+      });
+      continue;
+    }
+
     // 1. Exact literal match
     const exactIdx = sourceText.indexOf(rawQuote);
     if (exactIdx !== -1) {
       const char_start = exactIdx;
       const char_end = exactIdx + rawQuote.length;
       const exact_source_slice = sourceText.slice(char_start, char_end);
+      if (exact_source_slice.includes('\f')) {
+        rejected_quotes.push({
+          clause_id: clause.clause_id,
+          trap_category: clause.trap_category,
+          attempted_quote: rawQuote,
+          reason: 'CROSS_PAGE_QUOTE',
+          source_engine: clause.source_engine,
+        });
+        continue;
+      }
       const sha256_slice = createHash('sha256').update(exact_source_slice, 'utf8').digest('hex');
       verified_clauses.push({
         ...clause,
@@ -109,6 +131,16 @@ export function verifyQuotes(
       const lastOrigIdx = normMap.originalIndex[lastNormPos];
       const char_end = lastOrigIdx + 1;
       const exact_source_slice = sourceText.slice(char_start, char_end);
+      if (exact_source_slice.includes('\f')) {
+        rejected_quotes.push({
+          clause_id: clause.clause_id,
+          trap_category: clause.trap_category,
+          attempted_quote: rawQuote,
+          reason: 'CROSS_PAGE_QUOTE',
+          source_engine: clause.source_engine,
+        });
+        continue;
+      }
       const sha256_slice = createHash('sha256').update(exact_source_slice, 'utf8').digest('hex');
       verified_clauses.push({
         ...clause,
