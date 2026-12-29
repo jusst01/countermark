@@ -9,6 +9,16 @@ export default function JudgePage() {
   const { history } = loadTosDriftData();
   const latest = history[history.length - 1] ?? null;
 
+  const sn28Mode = process.env.SAYGM_API_KEY?.trim() ? 'CONFIGURED_READY' : 'NOT_CONFIGURED';
+  const sn132Mode = process.env.KITANI_API_KEY?.trim() ? 'CONFIGURED_READY' : 'NOT_CONFIGURED';
+  const sn75Mode =
+    process.env.HIPPIUS_BUCKET?.trim() &&
+    process.env.HIPPIUS_ACCESS_KEY_ID?.trim() &&
+    process.env.HIPPIUS_SECRET_ACCESS_KEY?.trim()
+      ? 'CONFIGURED_READY'
+      : 'LOCAL_SHA256_STAGED';
+  const sn22Mode = process.env.DESEARCH_API_KEY?.trim() ? 'CONFIGURED_READY' : 'NOT_CONFIGURED';
+
   return (
     <div className="mx-auto max-w-5xl px-4 sm:px-6 py-10 sm:py-14 space-y-10">
       <header className="space-y-3 max-w-3xl">
@@ -110,13 +120,13 @@ export default function JudgePage() {
               <tr>
                 <td className="px-4 py-2.5 font-mono font-medium">SN28 SayGM</td>
                 <td className="px-4 py-2.5 text-muted">Intel TDX TEE raw contract trap extractor</td>
-                <td className="px-4 py-2.5"><ExecutionModeBadge mode="NOT_CONFIGURED" /></td>
+                <td className="px-4 py-2.5"><ExecutionModeBadge mode={sn28Mode} /></td>
                 <td className="px-4 py-2.5 font-mono text-[11px]">$1 free credit (no card)</td>
               </tr>
               <tr>
                 <td className="px-4 py-2.5 font-mono font-medium">SN132 Kitani</td>
                 <td className="px-4 py-2.5 text-muted">Uncensored redliner & 3-tone emails (scrubbed only)</td>
-                <td className="px-4 py-2.5"><ExecutionModeBadge mode="NOT_CONFIGURED" /></td>
+                <td className="px-4 py-2.5"><ExecutionModeBadge mode={sn132Mode} /></td>
                 <td className="px-4 py-2.5 font-mono text-[11px]">$0 (200 req/day email)</td>
               </tr>
               <tr>
@@ -134,7 +144,7 @@ export default function JudgePage() {
               <tr>
                 <td className="px-4 py-2.5 font-mono font-medium">SN75 Hippius</td>
                 <td className="px-4 py-2.5 text-muted">Immutable S3 proof & .docx vault</td>
-                <td className="px-4 py-2.5"><ExecutionModeBadge mode="LOCAL_SHA256_STAGED" /></td>
+                <td className="px-4 py-2.5"><ExecutionModeBadge mode={sn75Mode} /></td>
                 <td className="px-4 py-2.5 font-mono text-[11px]">$1 prepaid USDC/TAO opt.</td>
               </tr>
               <tr>
@@ -146,7 +156,7 @@ export default function JudgePage() {
               <tr>
                 <td className="px-4 py-2.5 font-mono font-medium">SN22 Desearch</td>
                 <td className="px-4 py-2.5 text-muted">Plug-and-play #7 live Web & X vendor OSINT</td>
-                <td className="px-4 py-2.5"><ExecutionModeBadge mode="NOT_CONFIGURED" /></td>
+                <td className="px-4 py-2.5"><ExecutionModeBadge mode={sn22Mode} /></td>
                 <td className="px-4 py-2.5 font-mono text-[11px]">Auto-activates 7/7 LIVE</td>
               </tr>
             </tbody>
