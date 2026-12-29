@@ -1,0 +1,23 @@
+{
+  "name": "countermark",
+  "private": true,
+  "version": "1.0.0",
+  "description": "6+1 Bittensor Subnet Contract Auditor with Intel TDX TEE, 3 Mechanical Verification Gates, Word Track-Changes .docx export, and Daily ToS-Drift Proof",
+  "packageManager": "pnpm@10.34.10",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "build": "pnpm --filter @countermark/core build && pnpm --filter @countermark/mcp build && pnpm --filter @countermark/web build",
+    "tos-drift": "node scripts/tos-drift-watcher.mjs --once",
+    "benchmark:cost": "node scripts/benchmark-cost.mjs",
+    "benchmark:ablation": "node scripts/ablation-study.mjs",
+    "dev:web": "pnpm --filter @countermark/web dev"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3",
+    "@types/node": "^22.15.0"
+  }
+}
