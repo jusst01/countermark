@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
+  DailyRateLimiter,
   runContractAudit,
   sharedDailyRateLimiter,
   type BYOKConfig,
@@ -8,6 +9,11 @@ import {
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+
+const keylessExplorerLimiter = new DailyRateLimiter({
+  maxPerIpDay: 60,
+  maxGlobalDay: 1000,
+});
 
 function extractClientIp(req: NextRequest): string {
   const fwd = req.headers.get('x-forwarded-for');
@@ -48,7 +54,14 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       byok.saygm_api_key || byok.kitani_api_key || byok.desearch_api_key || byok.hippius_access_key_id
     );
 
-    const rateDecision = sharedDailyRateLimiter.checkAndConsume({
+    const serverHasKeyedSubnets = Boolean(
+      process.env.SAYGM_API_KEY?.trim() ||
+        process.env.KITANI_API_KEY?.trim() ||
+        process.env.DESEARCH_API_KEY?.trim()
+    );
+
+    const limiter = serverHasKeyedSubnets ? sharedDailyRateLimiter : keylessExplorerLimiter;
+    const rateDecision = limiter.checkAndConsume({
       ip: extractClientIp(req),
       hasByokKeys,
     });
@@ -58,7 +71,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         {
           error:
             rateDecision.reason === 'IP_DAILY_CAP_EXCEEDED'
-              ? `Daily public audit cap reached (${rateDecision.ip_limit}/IP/day). Add optional BYOK keys in the drawer to bypass limits.`
+              ? `Daily public audit cap reached (${rateDecision.ip_limit}/IP/day). Add optional BYOK keys to bypass limits.`
               : `Global daily starter-credit cap reached (${rateDecision.global_limit}/day). Add optional BYOK keys to continue immediately.`,
           rate_limit: rateDecision,
         },

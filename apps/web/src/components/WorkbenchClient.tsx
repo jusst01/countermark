@@ -1,14 +1,17 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
+import Link from 'next/link';
 import {
   AlertTriangle,
+  Building2,
   Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Copy,
   Download,
+  Edit3,
   FileText,
   KeyRound,
   Loader2,
@@ -17,11 +20,53 @@ import {
   ShieldCheck,
   Upload,
 } from 'lucide-react';
-import type { AuditResult } from '@countermark/core/browser';
+import type { AuditResult, VerifiedClause } from '@countermark/core/browser';
 import { WORKBENCH_PRESETS, type WorkbenchPreset } from '@/lib/presets';
+import { CONTRACT_TYPE_LABELS, SEVERITY_HUMAN_LABELS, getClauseTitle } from '@/lib/clause-labels';
 import { ExecutionModeBadge } from './ExecutionModeBadge';
 
 type EmailTone = 'collaborative' | 'firm' | 'walk_away';
+
+const TONE_LABELS: Record<EmailTone, string> = {
+  collaborative: 'Polite',
+  firm: 'Firm',
+  walk_away: 'Walk Away',
+};
+
+interface TextSegment {
+  kind: 'plain' | 'clause';
+  text: string;
+  clause?: VerifiedClause;
+}
+
+function buildAnnotatedSegments(sourceText: string, clauses: VerifiedClause[]): TextSegment[] {
+  if (!sourceText) return [];
+  const valid = [...clauses]
+    .filter((c) => c.char_start >= 0 && c.char_end <= sourceText.length && c.char_end > c.char_start)
+    .sort((a, b) => a.char_start - b.char_start);
+
+  const segments: TextSegment[] = [];
+  let cursor = 0;
+
+  for (const clause of valid) {
+    if (clause.char_start < cursor) continue; // skip overlapping slice safely
+    if (clause.char_start > cursor) {
+      segments.push({ kind: 'plain', text: sourceText.slice(cursor, clause.char_start) });
+    }
+    segments.push({
+      kind: 'clause',
+      text: sourceText.slice(clause.char_start, clause.char_end),
+      clause,
+    });
+    cursor = clause.char_end;
+  }
+
+  if (cursor < sourceText.length) {
+    segments.push({ kind: 'plain', text: sourceText.slice(cursor) });
+  }
+
+  return segments;
+}
 
 export function WorkbenchClient() {
   const [selectedPresetId, setSelectedPresetId] = useState<string>(WORKBENCH_PRESETS[0].id);
@@ -31,7 +76,10 @@ export function WorkbenchClient() {
   const [pdfBase64, setPdfBase64] = useState<string | null>(null);
   const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
 
+  const [isEditing, setIsEditing] = useState(false);
   const [byokOpen, setByokOpen] = useState(false);
+  const [proofOpen, setProofOpen] = useState(false);
+
   const [saygmKey, setSaygmKey] = useState('');
   const [kitaniKey, setKitaniKey] = useState('');
   const [desearchKey, setDesearchKey] = useState('');
@@ -39,10 +87,12 @@ export function WorkbenchClient() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<AuditResult | null>(null);
+  const [activeClauseId, setActiveClauseId] = useState<string | null>(null);
   const [emailToneByClause, setEmailToneByClause] = useState<Record<string, EmailTone>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const didAutoRunRef = useRef(false);
 
   function applyPreset(preset: WorkbenchPreset) {
     setSelectedPresetId(preset.id);
@@ -51,6 +101,7 @@ export function WorkbenchClient() {
     setContractText(preset.text);
     setPdfBase64(null);
     setUploadedFileName(null);
+    setIsEditing(false);
     setError(null);
   }
 
@@ -66,23 +117,42 @@ export function WorkbenchClient() {
       let binary = '';
       for (let i = 0; i < bytes.length; i += 1) binary += String.fromCharCode(bytes[i]);
       setPdfBase64(btoa(binary));
+      setIsEditing(false);
+      await runAudit({
+        vendorOverride: vendorName,
+        pdfOverride: btoa(binary),
+        filenameOverride: file.name,
+      });
     } else {
       const txt = await file.text();
       setPdfBase64(null);
       setContractText(txt);
+      setIsEditing(false);
+      await runAudit({
+        vendorOverride: vendorName,
+        textOverride: txt,
+        filenameOverride: file.name,
+      });
     }
   }
 
-  async function runAudit(overridePreset?: WorkbenchPreset) {
-    const activeVendor = overridePreset ? overridePreset.vendor_name : vendorName;
-    const activeSubs = overridePreset
-      ? overridePreset.subprocessors
+  async function runAudit(opts?: {
+    preset?: WorkbenchPreset;
+    vendorOverride?: string;
+    textOverride?: string;
+    pdfOverride?: string | null;
+    filenameOverride?: string;
+  }) {
+    const preset = opts?.preset;
+    const activeVendor = preset ? preset.vendor_name : (opts?.vendorOverride ?? vendorName);
+    const activeSubs = preset
+      ? preset.subprocessors
       : subprocessorsInput
           .split(',')
           .map((s) => s.trim())
           .filter(Boolean);
-    const activeText = overridePreset ? overridePreset.text : contractText;
-    const activePdf = overridePreset ? null : pdfBase64;
+    const activePdf = preset ? null : (opts?.pdfOverride !== undefined ? opts.pdfOverride : pdfBase64);
+    const activeText = preset ? preset.text : (opts?.textOverride ?? contractText);
 
     setLoading(true);
     setError(null);
@@ -99,10 +169,10 @@ export function WorkbenchClient() {
         body: JSON.stringify({
           text: activePdf ? undefined : activeText,
           pdf_base64: activePdf || undefined,
-          filename: uploadedFileName || undefined,
+          filename: opts?.filenameOverride || uploadedFileName || undefined,
           vendor_name: activeVendor,
           subprocessors: activeSubs,
-          contract_type: overridePreset?.contract_type,
+          contract_type: preset?.contract_type,
         }),
       });
       const json = await res.json();
@@ -110,11 +180,31 @@ export function WorkbenchClient() {
         setError(json.error || `Request failed (${res.status})`);
         return;
       }
-      setResult(json as AuditResult);
+      const audit = json as AuditResult;
+      setResult(audit);
+      setIsEditing(false);
+      setActiveClauseId(audit.verified_clauses[0]?.clause_id ?? null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Network error running audit.');
     } finally {
       setLoading(false);
+    }
+  }
+
+  // Auto-load the default Enterprise AI DPA directly into the split-screen studio
+  useEffect(() => {
+    if (didAutoRunRef.current) return;
+    didAutoRunRef.current = true;
+    void runAudit({ preset: WORKBENCH_PRESETS[0] });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function focusClause(clauseId: string, scrollTarget: 'paper' | 'card') {
+    setActiveClauseId(clauseId);
+    const targetId = scrollTarget === 'paper' ? `paper-clause-${clauseId}` : `card-clause-${clauseId}`;
+    const el = document.getElementById(targetId);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
   }
 
@@ -155,536 +245,640 @@ export function WorkbenchClient() {
     }
   }
 
+  const annotatedSegments = useMemo(() => {
+    if (!result || result.status === 'BLOCKED_PROMPT_INJECTION') return [];
+    return buildAnnotatedSegments(result.source_text, result.verified_clauses);
+  }, [result]);
+
+  const activeDocLabel = result
+    ? CONTRACT_TYPE_LABELS[result.contract_type] ?? 'Commercial Agreement'
+    : 'Commercial Agreement';
+
   return (
-    <div className="space-y-10">
-      {/* Workbench Control Desk */}
-      <section className="rounded-lg border border-rule bg-vellum p-5 sm:p-6 shadow-sm">
-        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between border-b border-rule pb-5">
-          <div>
-            <h2 className="font-serif text-2xl font-semibold text-ink">Contract Audit Workbench</h2>
-            <p className="mt-1 text-sm text-muted">
-              Select a preset contract or upload a PDF/text draft. Gate 3 runs pre-TEE, then 6+1 Bittensor subnets execute with honest live status.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setByokOpen((v) => !v)}
-            className="inline-flex items-center gap-1.5 self-start rounded-md border border-rule-strong bg-paper px-3 py-1.5 text-xs font-medium text-ink hover:bg-rule/40 transition-colors"
-          >
-            <KeyRound className="h-3.5 w-3.5 text-emerald" />
-            Optional BYOK Keys
-            {byokOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-          </button>
-        </div>
-
-        {/* BYOK Drawer */}
-        {byokOpen && (
-          <div className="mt-4 rounded-md border border-rule bg-paper p-4 space-y-3">
-            <p className="text-xs text-muted flex items-center gap-1.5">
-              <Lock className="h-3.5 w-3.5 text-emerald shrink-0" />
-              Keys are sent only in request headers for this audit, never logged or stored server-side. Supplying keys upgrades SN28/SN132/SN22 to LIVE API KEY and bypasses the 5/IP/day cap.
-            </p>
-            <div className="grid gap-3 md:grid-cols-3">
-              <label className="space-y-1">
-                <span className="text-xs font-medium text-ink">SN28 SayGM Key (Intel TDX TEE)</span>
-                <input
-                  type="password"
-                  value={saygmKey}
-                  onChange={(e) => setSaygmKey(e.target.value)}
-                  placeholder="Optional SAYGM_API_KEY"
-                  className="w-full rounded-md border border-rule-strong bg-vellum px-3 py-1.5 font-mono text-xs text-ink focus:border-emerald focus:outline-none"
-                />
-              </label>
-              <label className="space-y-1">
-                <span className="text-xs font-medium text-ink">SN132 Kitani Key (Free 200/day)</span>
-                <input
-                  type="password"
-                  value={kitaniKey}
-                  onChange={(e) => setKitaniKey(e.target.value)}
-                  placeholder="Optional KITANI_API_KEY"
-                  className="w-full rounded-md border border-rule-strong bg-vellum px-3 py-1.5 font-mono text-xs text-ink focus:border-emerald focus:outline-none"
-                />
-              </label>
-              <label className="space-y-1">
-                <span className="text-xs font-medium text-ink">SN22 Desearch Key (Plug-in #7)</span>
-                <input
-                  type="password"
-                  value={desearchKey}
-                  onChange={(e) => setDesearchKey(e.target.value)}
-                  placeholder="Optional DESEARCH_API_KEY"
-                  className="w-full rounded-md border border-rule-strong bg-vellum px-3 py-1.5 font-mono text-xs text-ink focus:border-emerald focus:outline-none"
-                />
-              </label>
-            </div>
-          </div>
-        )}
-
-        {/* Preset Selector Strip */}
-        <div className="mt-5 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="space-y-5">
+      {/* Compact Studio Toolbar */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap items-center gap-1.5">
           {WORKBENCH_PRESETS.map((preset) => {
             const active = selectedPresetId === preset.id;
+            const isAttack = preset.id === 'attack-trap';
             return (
               <button
                 key={preset.id}
                 type="button"
                 onClick={() => {
                   applyPreset(preset);
-                  void runAudit(preset);
+                  void runAudit({ preset });
                 }}
-                className={`text-left rounded-md border p-3 transition-colors ${
+                className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
                   active
-                    ? 'border-ink bg-ink text-vellum'
-                    : 'border-rule bg-paper text-ink hover:border-rule-strong hover:bg-vellum'
+                    ? isAttack
+                      ? 'border-redline bg-redline text-vellum'
+                      : 'border-ink bg-ink text-vellum'
+                    : isAttack
+                      ? 'border-redline/30 bg-vellum text-redline hover:bg-redline-bg/50'
+                      : 'border-rule-strong bg-vellum text-ink hover:bg-paper'
                 }`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-semibold leading-snug">{preset.label}</span>
-                </div>
-                <p className={`mt-1 text-xs leading-snug ${active ? 'text-vellum/80' : 'text-muted'}`}>
-                  {preset.subtitle}
-                </p>
+                {preset.label}
               </button>
             );
           })}
         </div>
 
-        {/* Inputs */}
-        <div className="mt-5 grid gap-4 md:grid-cols-2">
-          <label className="space-y-1">
-            <span className="text-xs font-medium text-ink">Vendor or Counterparty Name</span>
-            <input
-              type="text"
-              value={vendorName}
-              onChange={(e) => setVendorName(e.target.value)}
-              placeholder="e.g. OpenAI, AWS, Northwind Media LLC"
-              className="w-full rounded-md border border-rule-strong bg-paper px-3 py-2 text-sm text-ink focus:border-emerald focus:bg-vellum focus:outline-none"
-            />
-          </label>
-          <label className="space-y-1">
-            <span className="text-xs font-medium text-ink">Subprocessors (comma-separated, optional)</span>
-            <input
-              type="text"
-              value={subprocessorsInput}
-              onChange={(e) => setSubprocessorsInput(e.target.value)}
-              placeholder="e.g. Microsoft Azure, Cloudflare"
-              className="w-full rounded-md border border-rule-strong bg-paper px-3 py-2 text-sm text-ink focus:border-emerald focus:bg-vellum focus:outline-none"
-            />
-          </label>
-        </div>
-
-        <div className="mt-4 space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-medium text-ink">Contract Text or PDF Upload</span>
-            <div className="flex items-center gap-2">
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".pdf,.txt,.md"
-                className="hidden"
-                onChange={(e) => void handleFileUpload(e.target.files?.[0] ?? null)}
-              />
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 rounded-md border border-rule-strong bg-paper px-2.5 py-1 text-xs font-medium text-ink hover:bg-vellum transition-colors"
-              >
-                <Upload className="h-3.5 w-3.5" />
-                {uploadedFileName ? uploadedFileName : 'Upload PDF / TXT'}
-              </button>
-            </div>
-          </div>
-
-          {pdfBase64 ? (
-            <div className="flex items-center justify-between rounded-md border border-emerald/40 bg-emerald-bg px-4 py-3 text-sm text-emerald">
-              <span className="flex items-center gap-2">
-                <FileText className="h-4 w-4" />
-                PDF staged for Gate 3 binary operator scan & audit: <strong className="font-mono text-xs">{uploadedFileName}</strong>
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setPdfBase64(null);
-                  setUploadedFileName(null);
-                }}
-                className="text-xs underline"
-              >
-                Clear
-              </button>
-            </div>
-          ) : (
-            <textarea
-              value={contractText}
-              onChange={(e) => {
-                setContractText(e.target.value);
-                setSelectedPresetId('custom');
-              }}
-              rows={7}
-              className="w-full rounded-md border border-rule-strong bg-paper px-3.5 py-2.5 font-mono text-xs leading-relaxed text-ink focus:border-emerald focus:bg-vellum focus:outline-none"
-              placeholder="Paste SaaS/AI MSA, DPA, API ToS, or freelance SOW text..."
-            />
-          )}
-        </div>
-
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs text-muted">
-            Privacy split: raw text goes only to SN28 TEE; SN132 receives scrubbed clauses; SN6/SN45/SN22 receive only vendor names.
-          </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".pdf,.txt,.md"
+            className="hidden"
+            onChange={(e) => void handleFileUpload(e.target.files?.[0] ?? null)}
+          />
           <button
             type="button"
-            disabled={loading}
-            onClick={() => void runAudit()}
-            className="inline-flex items-center gap-2 rounded-md bg-ink px-5 py-2.5 text-sm font-semibold text-vellum hover:bg-ink/90 disabled:opacity-60 transition-colors"
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex items-center gap-1.5 rounded-md border border-rule-strong bg-vellum px-3 py-1.5 text-xs font-medium text-ink hover:bg-paper transition-colors"
           >
-            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
-            {loading ? 'Auditing across subnets...' : 'Run Verified Audit'}
+            <Upload className="h-3.5 w-3.5 text-emerald" />
+            {uploadedFileName ? 'Replace PDF/TXT' : 'Upload PDF / TXT'}
           </button>
-        </div>
-
-        {error && (
-          <div className="mt-4 flex items-start gap-2 rounded-md border border-redline/35 bg-redline-bg px-4 py-3 text-sm text-redline">
-            <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
-            <span>{error}</span>
-          </div>
-        )}
-      </section>
-
-      {/* Audit Output */}
-      {result && (
-        <section className="space-y-6">
-          {/* Top Verdict Bar */}
-          <div
-            className={`rounded-lg border p-5 flex flex-col gap-4 md:flex-row md:items-center md:justify-between ${
-              result.status === 'BLOCKED_PROMPT_INJECTION'
-                ? 'border-redline/40 bg-redline-bg'
-                : 'border-rule bg-vellum'
+          <button
+            type="button"
+            onClick={() => setIsEditing((v) => !v)}
+            className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors ${
+              isEditing
+                ? 'border-ink bg-ink text-vellum'
+                : 'border-rule-strong bg-vellum text-ink hover:bg-paper'
             }`}
           >
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2.5">
-                {result.status === 'BLOCKED_PROMPT_INJECTION' ? (
-                  <ShieldAlert className="h-5 w-5 text-redline" />
-                ) : (
-                  <CheckCircle2 className="h-5 w-5 text-emerald" />
-                )}
-                <h3 className="font-serif text-xl font-semibold text-ink">
-                  {result.status === 'BLOCKED_PROMPT_INJECTION'
-                    ? 'Blocked Before TEE — Adversarial Prompt Injection Detected'
-                    : `${result.vendor_name} — ${result.verified_clauses.length} Verified Clause Finding(s)`}
-                </h3>
-                <span className="rounded border border-rule-strong bg-paper px-2 py-0.5 font-mono text-xs font-semibold tabular-nums">
-                  Risk {result.risk_score}/100 ({result.risk_band})
-                </span>
-              </div>
-              <p className="text-xs font-mono text-muted">
-                Audit ID: {result.audit_id} · Engine: {result.receipt.extraction_engine} · Cost: ${result.receipt.total_cost_usd.toFixed(6)} · {result.receipt.total_latency_ms}ms
-              </p>
-            </div>
+            <Edit3 className="h-3.5 w-3.5" />
+            {isEditing ? 'View Highlights' : 'Paste / Edit'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setByokOpen((v) => !v)}
+            className="inline-flex items-center gap-1.5 rounded-md border border-rule bg-vellum px-2.5 py-1.5 text-xs font-medium text-muted hover:text-ink transition-colors"
+            title="Optional bring-your-own Bittensor subnet API keys"
+          >
+            <KeyRound className="h-3.5 w-3.5" />
+            API Keys
+          </button>
+        </div>
+      </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              {result.docx_base64 && (
+      {/* Collapsible BYOK Drawer */}
+      {byokOpen && (
+        <div className="rounded-lg border border-rule bg-vellum p-4 space-y-3">
+          <p className="text-xs text-muted flex items-center gap-1.5">
+            <Lock className="h-3.5 w-3.5 text-emerald shrink-0" />
+            Optional: keys travel only in request headers for this review and are never logged or stored. Supplying keys upgrades SN28/SN132/SN22 to live API mode.
+          </p>
+          <div className="grid gap-3 md:grid-cols-3">
+            <label className="space-y-1">
+              <span className="text-xs font-medium text-ink">SN28 SayGM (Intel TDX TEE)</span>
+              <input
+                type="password"
+                value={saygmKey}
+                onChange={(e) => setSaygmKey(e.target.value)}
+                placeholder="SAYGM_API_KEY"
+                className="w-full rounded-md border border-rule-strong bg-paper px-3 py-1.5 font-mono text-xs text-ink focus:border-emerald focus:bg-vellum focus:outline-none"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="text-xs font-medium text-ink">SN132 Kitani (Uncensored)</span>
+              <input
+                type="password"
+                value={kitaniKey}
+                onChange={(e) => setKitaniKey(e.target.value)}
+                placeholder="KITANI_API_KEY"
+                className="w-full rounded-md border border-rule-strong bg-paper px-3 py-1.5 font-mono text-xs text-ink focus:border-emerald focus:bg-vellum focus:outline-none"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="text-xs font-medium text-ink">SN22 Desearch (Web & X)</span>
+              <input
+                type="password"
+                value={desearchKey}
+                onChange={(e) => setDesearchKey(e.target.value)}
+                placeholder="DESEARCH_API_KEY"
+                className="w-full rounded-md border border-rule-strong bg-paper px-3 py-1.5 font-mono text-xs text-ink focus:border-emerald focus:bg-vellum focus:outline-none"
+              />
+            </label>
+          </div>
+        </div>
+      )}
+
+      {error && (
+        <div className="flex items-start gap-2 rounded-lg border border-redline/35 bg-redline-bg px-4 py-3 text-sm text-redline">
+          <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {/* Split-Screen Document Redline Studio */}
+      <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
+        {/* LEFT COLUMN (7/12): The Contract Paper Sheet */}
+        <section className="lg:col-span-7 rounded-xl border border-rule bg-vellum contract-sheet overflow-hidden">
+          {/* Paper Chrome Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rule bg-vellum px-5 py-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <FileText className="h-4 w-4 text-muted shrink-0" />
+              <div className="truncate">
+                <p className="text-sm font-semibold text-ink truncate">
+                  {uploadedFileName || `${vendorName} — ${activeDocLabel}`}
+                </p>
+                <p className="text-[11px] text-muted">
+                  {result
+                    ? `${result.page_count} page${result.page_count > 1 ? 's' : ''} · ${result.verified_clauses.length} highlight${result.verified_clauses.length === 1 ? '' : 's'} verified verbatim`
+                    : 'Preparing document review...'}
+                </p>
+              </div>
+            </div>
+            {loading && (
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Reviewing...
+              </span>
+            )}
+          </div>
+
+          {/* Paper Body: Edit Mode vs Live Annotated Reading Mode */}
+          {isEditing ? (
+            <div className="p-5 sm:p-7 space-y-4">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="space-y-1">
+                  <span className="text-xs font-medium text-ink">Vendor or Client Name</span>
+                  <input
+                    type="text"
+                    value={vendorName}
+                    onChange={(e) => setVendorName(e.target.value)}
+                    className="w-full rounded-md border border-rule-strong bg-paper px-3 py-2 text-sm text-ink focus:border-emerald focus:bg-vellum focus:outline-none"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="text-xs font-medium text-ink">Subprocessors (optional)</span>
+                  <input
+                    type="text"
+                    value={subprocessorsInput}
+                    onChange={(e) => setSubprocessorsInput(e.target.value)}
+                    placeholder="e.g. Microsoft Azure, AWS"
+                    className="w-full rounded-md border border-rule-strong bg-paper px-3 py-2 text-sm text-ink focus:border-emerald focus:bg-vellum focus:outline-none"
+                  />
+                </label>
+              </div>
+              <label className="block space-y-1">
+                <span className="text-xs font-medium text-ink">Contract Text</span>
+                <textarea
+                  value={contractText}
+                  onChange={(e) => {
+                    setContractText(e.target.value);
+                    setPdfBase64(null);
+                    setUploadedFileName(null);
+                    setSelectedPresetId('custom');
+                  }}
+                  rows={14}
+                  placeholder="Paste any SaaS/AI MSA, DPA, API ToS, or freelance client agreement..."
+                  className="w-full rounded-md border border-rule-strong bg-paper px-4 py-3 font-serif text-[15px] leading-relaxed text-ink focus:border-emerald focus:bg-vellum focus:outline-none"
+                />
+              </label>
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-xs text-muted">
+                  Exact sentences are verified character-for-character against this text.
+                </p>
                 <button
                   type="button"
-                  onClick={downloadDocx}
-                  className="inline-flex items-center gap-1.5 rounded-md bg-emerald px-3.5 py-2 text-xs font-semibold text-vellum hover:bg-emerald/90 transition-colors"
+                  disabled={loading}
+                  onClick={() => void runAudit()}
+                  className="inline-flex items-center gap-2 rounded-md bg-ink px-4 py-2 text-sm font-semibold text-vellum hover:bg-ink/90 disabled:opacity-60 transition-colors"
                 >
-                  <Download className="h-3.5 w-3.5" />
-                  Download .docx Track Changes
+                  {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
+                  Review Contract
                 </button>
-              )}
-              <button
-                type="button"
-                onClick={downloadReceiptJson}
-                className="inline-flex items-center gap-1.5 rounded-md border border-rule-strong bg-paper px-3 py-2 text-xs font-medium text-ink hover:bg-vellum transition-colors"
-              >
-                <Download className="h-3.5 w-3.5" />
-                Receipt JSON
-              </button>
+              </div>
             </div>
-          </div>
+          ) : result?.status === 'BLOCKED_PROMPT_INJECTION' ? (
+            <div className="p-6 sm:p-10 space-y-5">
+              <div className="flex items-start gap-3 rounded-lg border border-redline/30 bg-redline-bg/70 p-4">
+                <ShieldAlert className="h-5 w-5 text-redline shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <h3 className="font-serif text-xl font-semibold text-redline">
+                    Hidden Attack Stopped Before Any AI Read This File
+                  </h3>
+                  <p className="text-sm leading-relaxed text-ink/85">
+                    Our pre-review firewall caught hidden instructions embedded inside this document (such as white-on-white PDF text, invisible fonts, or command overrides) designed to trick an automated reviewer into marking risky clauses as safe.
+                  </p>
+                </div>
+              </div>
 
-          {/* 3 Mechanical Gates Summary */}
-          <div className="grid gap-4 md:grid-cols-3">
-            <div className="rounded-lg border border-rule bg-vellum p-4 space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-ink">Gate 1 · Exact-Quote Verifier</span>
-                <span className="font-mono text-xs text-emerald tabular-nums">
-                  {result.receipt.quote_gate.verified_count}/{result.receipt.quote_gate.extracted_count}
-                </span>
-              </div>
-              <p className="text-xs text-muted">
-                Verifies every clause substring against exact source offsets. {result.receipt.quote_gate.rejected_count} hallucinated/paraphrased quote(s) quarantined.
-              </p>
-            </div>
-            <div className="rounded-lg border border-rule bg-vellum p-4 space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-ink">Gate 2 · Commercial-Lock Diff</span>
-                <span className="font-mono text-xs text-emerald tabular-nums">
-                  {result.receipt.diff_gate.approved_count}/{result.receipt.diff_gate.evaluated_count}
-                </span>
-              </div>
-              <p className="text-xs text-muted">
-                Locks currency amounts, dates, and party legal names. {result.receipt.diff_gate.blocked_count} unauthorized mutation(s) held.
-              </p>
-            </div>
-            <div className="rounded-lg border border-rule bg-vellum p-4 space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-ink">Gate 3 · Injection Firewall</span>
-                <span
-                  className={`font-mono text-xs tabular-nums ${
-                    result.injection_scan.blocked ? 'text-redline font-semibold' : 'text-emerald'
-                  }`}
-                >
-                  {result.injection_scan.blocked ? `BLOCKED (${result.injection_scan.finding_count})` : 'PASS (0)'}
-                </span>
-              </div>
-              <p className="text-xs text-muted">
-                Pre-TEE scanner checking white-on-white PDF ops, micro-fonts, zero-opacity, Unicode smuggling, and override phrases.
-              </p>
-            </div>
-          </div>
-
-          {/* Prompt Injection Findings (if blocked) */}
-          {result.injection_scan.blocked && (
-            <div className="rounded-lg border border-redline/40 bg-vellum p-5 space-y-3">
-              <h4 className="font-serif text-lg font-semibold text-redline">Blocked Injection Vectors</h4>
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 {result.injection_scan.findings.map((f) => (
-                  <div key={f.id} className="rounded-md border border-redline/25 bg-redline-bg p-3 text-xs space-y-1">
+                  <div key={f.id} className="rounded-lg border border-rule bg-paper/70 p-3.5 space-y-1">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-mono font-semibold text-redline">{f.id} · {f.vector}</span>
-                      <span className="font-mono text-[11px] text-ink/70">location: {f.location} · offset: {f.offset}</span>
+                      <span className="text-xs font-semibold text-redline">
+                        {f.vector.replace(/_/g, ' ')}
+                      </span>
+                      <span className="text-[11px] text-muted">Found in {f.location.replace(/_/g, ' ')}</span>
                     </div>
-                    <p className="text-ink">{f.explanation}</p>
-                    <p className="font-mono text-[11px] text-ink/80 break-all">{f.excerpt}</p>
+                    <p className="text-xs leading-relaxed text-ink">{f.explanation}</p>
+                    <p className="font-mono text-[11px] text-muted break-all">{f.excerpt}</p>
                   </div>
                 ))}
               </div>
             </div>
-          )}
-
-          {/* Verified Clauses & Surgical Redline Diffs */}
-          {result.redlines.length > 0 && (
-            <div className="space-y-4">
-              <h4 className="font-serif text-xl font-semibold text-ink">Verified Clause Redlines</h4>
-              {result.verified_clauses.map((clause) => {
-                const redline = result.redlines.find((r) => r.clause_id === clause.clause_id);
-                if (!redline) return null;
-                const activeTone = emailToneByClause[clause.clause_id] ?? 'collaborative';
-                const activeEmail = redline.emails[activeTone];
-
-                return (
-                  <article key={clause.clause_id} className="rounded-lg border border-rule bg-vellum overflow-hidden">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rule bg-paper px-4 py-3">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-xs font-semibold text-ink">{clause.clause_id}</span>
-                        <span className="text-sm font-semibold text-ink capitalize">
-                          {clause.trap_category.replace(/_/g, ' ')}
-                        </span>
-                        <span
-                          className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
-                            clause.severity === 'CRITICAL'
-                              ? 'border-redline/35 bg-redline-bg text-redline'
-                              : 'border-amber/35 bg-amber-bg text-amber'
-                          }`}
-                        >
-                          {clause.severity}
-                        </span>
-                      </div>
-                      <span className="font-mono text-[11px] text-muted tabular-nums">
-                        Page {clause.page} · chars {clause.char_start}-{clause.char_end} · sha256:{clause.sha256_slice.slice(0, 10)}
-                      </span>
-                    </div>
-
-                    <div className="p-4 space-y-4">
-                      <div className="grid gap-3 md:grid-cols-2">
-                        <div className="rounded-md border border-redline/25 bg-redline-bg p-3">
-                          <div className="text-[11px] font-semibold text-redline mb-1">
-                            Original Clause (Verified Verbatim Substring)
-                          </div>
-                          <p className="text-xs leading-relaxed text-ink line-through decoration-redline/60">
-                            {clause.exact_source_slice}
-                          </p>
-                        </div>
-                        <div className="rounded-md border border-emerald/25 bg-emerald-bg p-3">
-                          <div className="text-[11px] font-semibold text-emerald mb-1">
-                            Proposed Redline ({redline.diff_guard.status})
-                          </div>
-                          <p className="text-xs leading-relaxed text-ink">{redline.proposed_replacement}</p>
-                        </div>
-                      </div>
-
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-                        <span>
-                          <strong className="text-ink">Risk:</strong> {clause.plain_english_risk} ({clause.legal_basis})
-                        </span>
-                        <span className="font-mono text-[10px] rounded border border-rule bg-paper px-2 py-0.5">
-                          source: {redline.source_engine}
-                        </span>
-                      </div>
-
-                      {/* 3-Tone Negotiation Email */}
-                      <div className="rounded-md border border-rule bg-paper p-3 space-y-2">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-1">
-                            {(['collaborative', 'firm', 'walk_away'] as EmailTone[]).map((tone) => (
-                              <button
-                                key={tone}
-                                type="button"
-                                onClick={() =>
-                                  setEmailToneByClause((prev) => ({ ...prev, [clause.clause_id]: tone }))
-                                }
-                                className={`rounded px-2.5 py-1 text-[11px] font-medium capitalize transition-colors ${
-                                  activeTone === tone
-                                    ? 'bg-ink text-vellum'
-                                    : 'text-muted hover:text-ink hover:bg-vellum'
-                                }`}
-                              >
-                                {tone.replace('_', ' ')}
-                              </button>
-                            ))}
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void copyText(
-                                `${clause.clause_id}-${activeTone}`,
-                                `Subject: ${activeEmail.subject}\n\n${activeEmail.body}`
-                              )
-                            }
-                            className="inline-flex items-center gap-1 rounded border border-rule-strong bg-vellum px-2 py-1 text-[11px] font-medium text-ink hover:bg-paper"
-                          >
-                            {copiedId === `${clause.clause_id}-${activeTone}` ? (
-                              <>
-                                <Check className="h-3 w-3 text-emerald" /> Copied
-                              </>
-                            ) : (
-                              <>
-                                <Copy className="h-3 w-3" /> Copy Email
-                              </>
-                            )}
-                          </button>
-                        </div>
-                        <p className="text-xs font-semibold text-ink">Subject: {activeEmail.subject}</p>
-                        <pre className="whitespace-pre-wrap font-sans text-xs leading-relaxed text-muted">
-                          {activeEmail.body}
-                        </pre>
-                      </div>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          )}
-
-          {/* 6+1 Bittensor Subnet Telemetry Table */}
-          <div className="rounded-lg border border-rule bg-vellum overflow-hidden">
-            <div className="border-b border-rule bg-paper px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-              <h4 className="font-serif text-lg font-semibold text-ink">6+1 Bittensor Subnet Execution Log</h4>
-              {result.chain_anchor && (
-                <span className="font-mono text-[11px] text-emerald tabular-nums">
-                  SN19 Finney Block #{result.chain_anchor.block_number.toLocaleString('en-US')}
-                </span>
+          ) : (
+            <div className="px-6 py-7 sm:px-10 sm:py-9 min-h-[420px]">
+              {result ? (
+                <div className="font-serif text-[17px] leading-[1.78] text-ink whitespace-pre-wrap max-w-[65ch]">
+                  {annotatedSegments.map((seg, idx) => {
+                    if (seg.kind === 'plain' || !seg.clause) {
+                      return <span key={idx}>{seg.text}</span>;
+                    }
+                    const clause = seg.clause;
+                    const isActive = activeClauseId === clause.clause_id;
+                    const isCritical = clause.severity === 'CRITICAL';
+                    return (
+                      <mark
+                        key={clause.clause_id}
+                        id={`paper-clause-${clause.clause_id}`}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => focusClause(clause.clause_id, 'card')}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            focusClause(clause.clause_id, 'card');
+                          }
+                        }}
+                        className={`cursor-pointer rounded px-1 py-0.5 text-ink transition-colors ${
+                          isCritical
+                            ? isActive
+                              ? 'bg-redline-bg ring-2 ring-redline/60'
+                              : 'bg-redline-bg/80 hover:bg-redline-bg'
+                            : isActive
+                              ? 'bg-amber-bg ring-2 ring-amber/60'
+                              : 'bg-amber-bg/80 hover:bg-amber-bg'
+                        }`}
+                        title={`${getClauseTitle(clause.trap_category)} — click to view suggested revision`}
+                      >
+                        {seg.text}
+                      </mark>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="flex h-72 flex-col items-center justify-center gap-2 text-muted">
+                  <Loader2 className="h-5 w-5 animate-spin text-emerald" />
+                  <p className="text-sm">Highlighting risky clauses inside the contract...</p>
+                </div>
               )}
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-rule bg-paper/60 text-muted">
-                  <tr>
-                    <th className="px-4 py-2.5 font-medium">Subnet</th>
-                    <th className="px-4 py-2.5 font-medium">Status</th>
-                    <th className="px-4 py-2.5 font-medium">Privacy Scope</th>
-                    <th className="px-4 py-2.5 font-medium text-right">Latency</th>
-                    <th className="px-4 py-2.5 font-medium text-right">Cost</th>
-                    <th className="px-4 py-2.5 font-medium">Note / Proof</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-rule">
-                  {result.subnet_hops.map((hop) => (
-                    <tr key={hop.subnet_id}>
-                      <td className="px-4 py-2.5 font-medium text-ink whitespace-nowrap">
-                        <span className="font-mono mr-1.5">{hop.subnet_id}</span>
-                        <span className="text-muted font-normal">{hop.subnet_name}</span>
-                      </td>
-                      <td className="px-4 py-2.5 whitespace-nowrap">
-                        <ExecutionModeBadge mode={hop.execution_mode} />
-                      </td>
-                      <td className="px-4 py-2.5 font-mono text-[10px] text-muted whitespace-nowrap">
-                        {hop.privacy_scope}
-                      </td>
-                      <td className="px-4 py-2.5 font-mono text-[11px] text-right tabular-nums whitespace-nowrap">
-                        {hop.latency_ms}ms
-                      </td>
-                      <td className="px-4 py-2.5 font-mono text-[11px] text-right tabular-nums whitespace-nowrap">
-                        ${hop.cost_usd.toFixed(6)}
-                      </td>
-                      <td className="px-4 py-2.5 text-muted max-w-xs">
-                        {hop.error ? <span className="text-redline">{hop.error}</span> : hop.note || 'OK'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+          )}
+        </section>
+
+        {/* RIGHT COLUMN (5/12): Redline & Negotiation Desk */}
+        <aside className="lg:col-span-5 space-y-4">
+          {/* Primary Verdict & Word Export Card */}
+          <div className="rounded-xl border border-rule bg-vellum p-5 space-y-4">
+            {result ? (
+              <>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <h2 className="font-serif text-xl font-semibold text-ink">
+                      {result.status === 'BLOCKED_PROMPT_INJECTION'
+                        ? 'Document Quarantined'
+                        : result.verified_clauses.length === 0
+                          ? 'No major traps detected'
+                          : `${result.verified_clauses.length} risky clause${result.verified_clauses.length === 1 ? '' : 's'} to revise`}
+                    </h2>
+                    <p className="text-xs leading-relaxed text-muted">
+                      {result.status === 'BLOCKED_PROMPT_INJECTION'
+                        ? `${result.injection_scan.finding_count} hidden manipulation attempt(s) blocked before review.`
+                        : `Risk score ${result.risk_score}/100 · Every quote matched word-for-word in the document.`}
+                    </p>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                      result.risk_band === 'CRITICAL' || result.risk_band === 'BLOCKED_INJECTION'
+                        ? 'border-redline/30 bg-redline-bg text-redline'
+                        : result.risk_band === 'HIGH' || result.risk_band === 'MODERATE'
+                          ? 'border-amber/30 bg-amber-bg text-amber'
+                          : 'border-emerald/30 bg-emerald-bg text-emerald'
+                    }`}
+                  >
+                    {result.risk_band === 'BLOCKED_INJECTION' ? 'Blocked' : `${result.risk_band.charAt(0)}${result.risk_band.slice(1).toLowerCase()}`}
+                  </span>
+                </div>
+
+                {result.docx_base64 && (
+                  <button
+                    type="button"
+                    onClick={downloadDocx}
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-emerald px-4 py-2.5 text-sm font-semibold text-vellum hover:bg-emerald/90 transition-colors"
+                  >
+                    <Download className="h-4 w-4" />
+                    Download Word (.docx) Track Changes
+                  </button>
+                )}
+
+                {result.status === 'COMPLETED' && result.verified_clauses.length > 0 && (
+                  <p className="text-[11px] text-muted flex items-center gap-1.5">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald shrink-0" />
+                    Prices, dates & legal party names stayed locked unless directly flagged.
+                  </p>
+                )}
+              </>
+            ) : (
+              <div className="space-y-2 py-2">
+                <div className="h-5 w-44 rounded bg-paper animate-pulse" />
+                <div className="h-3 w-full rounded bg-paper animate-pulse" />
+                <div className="h-10 w-full rounded bg-paper animate-pulse mt-3" />
+              </div>
+            )}
           </div>
 
-          {/* Vendor Risk Intel (SN6 + SN45 + SN22) */}
-          {(result.vendor_intel.numinous || result.vendor_intel.alpharidge) && (
-            <div className="grid gap-4 md:grid-cols-2">
-              {result.vendor_intel.numinous && (
-                <div className="rounded-lg border border-rule bg-vellum p-4 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <h4 className="font-serif text-base font-semibold text-ink">SN6 Numinous Corporate Graph</h4>
-                    <ExecutionModeBadge mode="LIVE_KEYLESS" />
+          {/* Interactive Clause Redline Cards */}
+          {result && result.verified_clauses.map((clause) => {
+            const redline = result.redlines.find((r) => r.clause_id === clause.clause_id);
+            if (!redline) return null;
+            const isActive = activeClauseId === clause.clause_id;
+            const activeTone = emailToneByClause[clause.clause_id] ?? 'collaborative';
+            const activeEmail = redline.emails[activeTone];
+
+            return (
+              <article
+                key={clause.clause_id}
+                id={`card-clause-${clause.clause_id}`}
+                onClick={() => focusClause(clause.clause_id, 'paper')}
+                className={`rounded-xl border bg-vellum p-4 space-y-3 cursor-pointer transition-all ${
+                  isActive
+                    ? 'border-ink ring-1 ring-ink/15 shadow-sm'
+                    : 'border-rule hover:border-rule-strong'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="space-y-0.5">
+                    <h3 className="text-sm font-semibold text-ink leading-snug">
+                      {getClauseTitle(clause.trap_category)}
+                    </h3>
+                    <p className="text-[11px] text-muted">
+                      Page {clause.page} · {clause.legal_basis}
+                    </p>
                   </div>
-                  <p className="text-xs text-muted">{result.vendor_intel.numinous.note}</p>
-                  {result.vendor_intel.numinous.matches.length > 0 && (
-                    <ul className="divide-y divide-rule text-xs">
-                      {result.vendor_intel.numinous.matches.map((m) => (
-                        <li key={m.entity_id} className="py-1.5 flex items-center justify-between gap-2">
-                          <span className="font-medium text-ink">
-                            {m.name} {m.matched_alias ? <span className="text-muted font-normal">(via {m.matched_alias})</span> : null}
-                          </span>
-                          <span className="font-mono text-[11px] text-muted tabular-nums">
-                            {m.relationships.toLocaleString('en-US')} links (+{m.relationships_last_week}/wk)
-                          </span>
+                  <span
+                    className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                      clause.severity === 'CRITICAL'
+                        ? 'border-redline/30 bg-redline-bg text-redline'
+                        : 'border-amber/30 bg-amber-bg text-amber'
+                    }`}
+                  >
+                    {SEVERITY_HUMAN_LABELS[clause.severity]}
+                  </span>
+                </div>
+
+                <p className="text-xs leading-relaxed text-muted">{clause.plain_english_risk}</p>
+
+                {/* Compact Word-style Inline Diff */}
+                <div className="rounded-lg border border-rule bg-paper/70 p-3 space-y-2 text-xs leading-relaxed">
+                  <div>
+                    <span className="font-medium text-redline mr-1.5">Remove:</span>
+                    <span className="text-ink/80 line-through decoration-redline/60">
+                      {clause.exact_source_slice}
+                    </span>
+                  </div>
+                  <div className="border-t border-rule pt-2">
+                    <span className="font-medium text-emerald mr-1.5">Replace with:</span>
+                    <span className="text-ink">{redline.proposed_replacement}</span>
+                  </div>
+                </div>
+
+                {/* 3-Tone Reply Email Drawer inside Card */}
+                <div
+                  className="pt-1 space-y-2"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-1 rounded-md bg-paper p-0.5">
+                      {(['collaborative', 'firm', 'walk_away'] as EmailTone[]).map((tone) => (
+                        <button
+                          key={tone}
+                          type="button"
+                          onClick={() =>
+                            setEmailToneByClause((prev) => ({ ...prev, [clause.clause_id]: tone }))
+                          }
+                          className={`rounded px-2 py-1 text-[11px] font-medium transition-colors ${
+                            activeTone === tone
+                              ? 'bg-vellum text-ink shadow-xs'
+                              : 'text-muted hover:text-ink'
+                          }`}
+                        >
+                          {TONE_LABELS[tone]}
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void copyText(
+                          `${clause.clause_id}-${activeTone}`,
+                          `Subject: ${activeEmail.subject}\n\n${activeEmail.body}`
+                        )
+                      }
+                      className="inline-flex items-center gap-1 rounded-md border border-rule-strong bg-vellum px-2.5 py-1 text-[11px] font-medium text-ink hover:bg-paper transition-colors"
+                    >
+                      {copiedId === `${clause.clause_id}-${activeTone}` ? (
+                        <>
+                          <Check className="h-3 w-3 text-emerald" /> Copied
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3 w-3" /> Copy Reply Email
+                        </>
+                      )}
+                    </button>
+                  </div>
+                  {isActive && (
+                    <div className="rounded-md border border-rule bg-paper/50 p-2.5 space-y-1">
+                      <p className="text-[11px] font-semibold text-ink">{activeEmail.subject}</p>
+                      <p className="text-[11px] leading-relaxed text-muted whitespace-pre-wrap">
+                        {activeEmail.body}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+
+          {/* Human-Readable Vendor Background Check */}
+          {result && (result.vendor_intel.numinous || result.vendor_intel.alpharidge) && (
+            <div className="rounded-xl border border-rule bg-vellum p-4 space-y-3">
+              <div className="flex items-center gap-2 text-ink">
+                <Building2 className="h-4 w-4 text-emerald" />
+                <h3 className="text-sm font-semibold">Outside-the-PDF Background Check</h3>
+              </div>
+
+              {result.vendor_intel.numinous && (
+                <div className="space-y-1 text-xs">
+                  {result.vendor_intel.numinous.matches.length > 0 ? (
+                    <ul className="space-y-1 text-muted">
+                      {result.vendor_intel.numinous.matches.slice(0, 3).map((m) => (
+                        <li key={m.entity_id}>
+                          <strong className="text-ink">{m.name}</strong>
+                          {m.matched_alias ? ` (linked via ${m.matched_alias})` : ''} —{' '}
+                          {m.relationships.toLocaleString('en-US')} mapped corporate connections
                         </li>
                       ))}
                     </ul>
+                  ) : (
+                    <p className="text-muted">
+                      No public parent-company matches found for {result.vendor_name} among major indexed vendors.
+                    </p>
                   )}
                 </div>
               )}
 
               {result.vendor_intel.alpharidge && (
-                <div className="rounded-lg border border-rule bg-vellum p-4 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <h4 className="font-serif text-base font-semibold text-ink">SN45 AlphaRidge Verified News</h4>
-                    <ExecutionModeBadge mode="LIVE_KEYLESS" />
-                  </div>
-                  <p className="text-xs text-muted">{result.vendor_intel.alpharidge.note}</p>
-                  {result.vendor_intel.alpharidge.latest_verified_hotkey && (
-                    <p className="font-mono text-[10px] text-muted break-all">
-                      Latest miner hotkey: {result.vendor_intel.alpharidge.latest_verified_hotkey}
-                    </p>
-                  )}
-                  {result.vendor_intel.alpharidge.matching_items.length > 0 && (
-                    <ul className="divide-y divide-rule text-xs">
-                      {result.vendor_intel.alpharidge.matching_items.map((item) => (
-                        <li key={item.id} className="py-1.5 space-y-0.5">
-                          <p className="font-medium text-ink">{item.headline}</p>
-                          <p className="font-mono text-[10px] text-muted">
-                            {item.verification_status} · {item.received_at}
-                          </p>
+                <div className="border-t border-rule pt-2 text-xs text-muted">
+                  {result.vendor_intel.alpharidge.matching_items.length > 0 ? (
+                    <ul className="space-y-1">
+                      {result.vendor_intel.alpharidge.matching_items.slice(0, 2).map((item) => (
+                        <li key={item.id} className="text-ink">
+                          {item.headline}
                         </li>
                       ))}
                     </ul>
+                  ) : (
+                    <p>
+                      No breaking alerts matching {result.vendor_name} in the latest{' '}
+                      {result.vendor_intel.alpharidge.total_live_items_scanned} verified news items.
+                    </p>
                   )}
                 </div>
               )}
             </div>
           )}
+        </aside>
+      </div>
 
-          {/* Disclaimer */}
-          <p className="text-xs text-muted border-t border-rule pt-4">{result.disclaimer}</p>
+      {/* Bottom Collapsible Privacy & Bittensor Technical Proof Drawer (Collapsed by default!) */}
+      {result && (
+        <section className="rounded-xl border border-rule bg-vellum overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setProofOpen((v) => !v)}
+            className="w-full px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-left hover:bg-paper/40 transition-colors"
+          >
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+              <ShieldCheck className="h-4 w-4 text-emerald shrink-0" />
+              <span className="font-medium text-ink">Privacy & Bittensor Proof</span>
+              <span>
+                · {result.subnet_hops.filter((h) => h.execution_mode === 'LIVE_KEYLESS' || h.execution_mode === 'LIVE_API_KEY').length} live subnet(s)
+              </span>
+              {result.chain_anchor && (
+                <span className="font-mono text-[11px] text-emerald tabular-nums">
+                  · Finney #{result.chain_anchor.block_number.toLocaleString('en-US')}
+                </span>
+              )}
+              <span>· {result.receipt.quote_gate.verified_count}/{result.receipt.quote_gate.extracted_count} quotes verified</span>
+            </div>
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-ink">
+              {proofOpen ? 'Hide Technical Details' : 'Inspect Technical Proof'}
+              {proofOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+            </span>
+          </button>
+
+          {proofOpen && (
+            <div className="border-t border-rule p-5 space-y-5 bg-paper/30">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs text-muted max-w-2xl">
+                  Honest telemetry: unconfigured keyed subnets display <code className="font-mono">NOT CONFIGURED</code> and never return fake Bittensor output. Engine used for this review: <code className="font-mono text-ink">{result.receipt.extraction_engine}</code>.
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={downloadReceiptJson}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-rule-strong bg-vellum px-3 py-1.5 text-xs font-medium text-ink hover:bg-paper"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Export Receipt JSON
+                  </button>
+                  <Link
+                    href="/verify"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-rule-strong bg-vellum px-3 py-1.5 text-xs font-medium text-ink hover:bg-paper"
+                  >
+                    Verify Offline
+                  </Link>
+                </div>
+              </div>
+
+              <div className="grid gap-3 md:grid-cols-3 text-xs">
+                <div className="rounded-lg border border-rule bg-vellum p-3 space-y-1">
+                  <p className="font-semibold text-ink">Exact-Quote Verifier</p>
+                  <p className="font-mono text-[11px] text-emerald tabular-nums">
+                    {result.receipt.quote_gate.verified_count} verified · {result.receipt.quote_gate.rejected_count} rejected
+                  </p>
+                </div>
+                <div className="rounded-lg border border-rule bg-vellum p-3 space-y-1">
+                  <p className="font-semibold text-ink">Commercial-Lock Guard</p>
+                  <p className="font-mono text-[11px] text-emerald tabular-nums">
+                    {result.receipt.diff_gate.approved_count} passed · {result.receipt.diff_gate.blocked_count} held
+                  </p>
+                </div>
+                <div className="rounded-lg border border-rule bg-vellum p-3 space-y-1">
+                  <p className="font-semibold text-ink">Pre-TEE Injection Firewall</p>
+                  <p className={`font-mono text-[11px] tabular-nums ${result.injection_scan.blocked ? 'text-redline' : 'text-emerald'}`}>
+                    {result.injection_scan.blocked ? `BLOCKED (${result.injection_scan.finding_count})` : 'PASS (0 threats)'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-rule bg-vellum overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-rule bg-paper/70 text-muted">
+                    <tr>
+                      <th className="px-4 py-2 font-medium">Subnet</th>
+                      <th className="px-4 py-2 font-medium">Mode</th>
+                      <th className="px-4 py-2 font-medium">Data Shared</th>
+                      <th className="px-4 py-2 font-medium text-right">Latency</th>
+                      <th className="px-4 py-2 font-medium text-right">Cost</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-rule">
+                    {result.subnet_hops.map((hop) => (
+                      <tr key={hop.subnet_id}>
+                        <td className="px-4 py-2 font-medium text-ink whitespace-nowrap">
+                          <span className="font-mono mr-1.5">{hop.subnet_id}</span>
+                          <span className="text-muted font-normal">{hop.subnet_name}</span>
+                        </td>
+                        <td className="px-4 py-2 whitespace-nowrap">
+                          <ExecutionModeBadge mode={hop.execution_mode} />
+                        </td>
+                        <td className="px-4 py-2 font-mono text-[10px] text-muted whitespace-nowrap">
+                          {hop.privacy_scope}
+                        </td>
+                        <td className="px-4 py-2 font-mono text-[11px] text-right tabular-nums whitespace-nowrap">
+                          {hop.latency_ms}ms
+                        </td>
+                        <td className="px-4 py-2 font-mono text-[11px] text-right tabular-nums whitespace-nowrap">
+                          ${hop.cost_usd.toFixed(6)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-4 text-[11px] text-muted font-mono">
+                <span>Receipt SHA-256: {result.receipt.canonical_sha256.slice(0, 24)}...</span>
+                <Link href="/attack-lab" className="text-emerald hover:underline font-sans">
+                  Open 10/10 Attack Lab →
+                </Link>
+                <Link href="/judge" className="text-emerald hover:underline font-sans">
+                  Open Judge Guide →
+                </Link>
+              </div>
+            </div>
+          )}
         </section>
       )}
     </div>
